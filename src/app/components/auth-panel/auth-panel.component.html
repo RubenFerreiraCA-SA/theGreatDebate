@@ -1,0 +1,75 @@
+<section class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-header">
+      <h1>The Great Debate</h1>
+      <p>Sign in to start a debate.</p>
+    </div>
+
+    <button
+      type="button"
+      class="google-btn"
+      (click)="signInWithGoogle()"
+      [disabled]="isLoading"
+    >
+      Continue with Google
+    </button>
+
+    <div class="divider">
+      <span>or</span>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form">
+      <label>
+        Email
+        <input
+          type="email"
+          formControlName="email"
+          placeholder="you@example.com"
+        />
+      </label>
+
+      <div class="field-error" *ngIf="emailControl?.touched && emailControl?.invalid">
+        Enter a valid email.
+      </div>
+
+      <label>
+        Password
+        <input
+          type="password"
+          formControlName="password"
+          placeholder="At least 6 characters"
+        />
+      </label>
+
+      <div class="field-error" *ngIf="passwordControl?.touched && passwordControl?.invalid">
+        Password must be at least 6 characters.
+      </div>
+
+      <button
+        type="submit"
+        class="primary-btn"
+        [disabled]="isLoading"
+      >
+        {{ isLoading ? 'Working...' : isSignUpMode ? 'Create account' : 'Sign in' }}
+      </button>
+    </form>
+
+    <div class="auth-actions">
+      <button type="button" (click)="toggleMode()">
+        {{ isSignUpMode ? 'Already have an account? Sign in' : 'Need an account? Sign up' }}
+      </button>
+
+      <button type="button" (click)="resetPassword()">
+        Reset password
+      </button>
+    </div>
+
+    <div class="error-alert" *ngIf="errorMessage">
+      {{ errorMessage }}
+    </div>
+
+    <div class="success-alert" *ngIf="successMessage">
+      {{ successMessage }}
+    </div>
+  </div>
+</section>
