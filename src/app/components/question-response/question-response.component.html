@@ -1,0 +1,70 @@
+<div class="debate-container">
+  <div class="header">
+    <h1>AI Debate</h1>
+    <p class="subtitle">Ask one question at a time and follow the conversation</p>
+  </div>
+
+  <div class="active-question" *ngIf="activeQuestion">
+    <span class="active-question-label">Current question</span>
+    <p>{{ activeQuestion }}</p>
+  </div>
+
+  <div class="conversation-section" *ngIf="messages.length > 0 || isLoading">
+    <div class="conversation-list">
+      <div class="message" *ngFor="let message of messages" [ngClass]="'message-' + message.role">
+        <div class="bubble">
+          {{ message.text }}
+        </div>
+      </div>
+
+      <div class="message message-assistant" *ngIf="isLoading">
+        <div class="bubble loading-bubble">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="question-form-section">
+    <form [formGroup]="form" (ngSubmit)="submitQuestion()" class="question-form">
+      <div class="input-row">
+        <input
+          id="question"
+          type="text"
+          formControlName="question"
+          placeholder="Ask your question..."
+          [disabled]="isLoading"
+          class="question-input"
+        />
+
+        <button type="submit" [disabled]="form.invalid || isLoading" class="submit-btn">
+          <span *ngIf="!isLoading">Send</span>
+          <span *ngIf="isLoading">Sending...</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="clearHistory()"
+          [disabled]="messages.length === 0 && !activeQuestion"
+          class="clear-btn"
+        >
+          Clear
+        </button>
+      </div>
+
+      <div class="error-message" *ngIf="questionControl?.touched && questionControl?.invalid">
+        <span *ngIf="questionControl?.hasError('required')">Please enter a question.</span>
+      </div>
+
+      <div class="error-alert" *ngIf="errorMessage">
+        {{ errorMessage }}
+      </div>
+    </form>
+  </div>
+
+  <div class="empty-state" *ngIf="messages.length === 0 && !isLoading">
+    <p>Ask a question to start the conversation.</p>
+  </div>
+</div>
