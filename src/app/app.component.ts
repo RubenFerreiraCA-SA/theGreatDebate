@@ -2,7 +2,6 @@ import { AsyncPipe, CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { User } from '@angular/fire/auth';
 
-import { AuthPanelComponent } from './components/auth-panel/auth-panel.component';
 import { QuestionResponseComponent } from './components/question-response/question-response.component';
 import { AuthService } from './services/auth.service';
 
@@ -12,7 +11,6 @@ import { AuthService } from './services/auth.service';
   imports: [
     CommonModule,
     AsyncPipe,
-    AuthPanelComponent,
     QuestionResponseComponent
   ],
   templateUrl: './app.component.html',
@@ -21,10 +19,9 @@ import { AuthService } from './services/auth.service';
 export class AppComponent {
   title = 'the-great-debate';
 
-  private authService = inject(AuthService);
+  private readonly authService = inject(AuthService);
 
   readonly user$ = this.authService.user$;
-
 
   signOut(): void {
     void this.authService.signOut();

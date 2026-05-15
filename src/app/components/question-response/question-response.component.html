@@ -172,4 +172,22 @@
   <section class="empty-state" *ngIf="messages.length === 0 && !isLoading">
     <p>Pick the chaos settings, ask a question, and let the panel cook.</p>
   </section>
+
+  <div class="auth-wall-backdrop" *ngIf="showAuthWall">
+  <div class="auth-wall">
+    <button type="button" class="auth-wall-close" (click)="closeAuthWall()">
+      ×
+    </button>
+
+    <div class="auth-wall-copy">
+      <h2>That first debate was on the house 🍿</h2>
+      <p>
+        Sign in to keep the chaos going. Your question and debate settings are saved —
+        once you log in, the debate will start automatically.
+      </p>
+    </div>
+
+    <app-auth-panel></app-auth-panel>
+  </div>
+</div>
 </div>

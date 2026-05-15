@@ -1,20 +1,14 @@
-<ng-container *ngIf="user$ | async as user; else signedOut">
-  <header class="app-header">
-    <div>
-      <strong>The Great Debate</strong>
-      <span>{{ getDisplayName(user) }}</span>
-    </div>
+<header class="app-header" *ngIf="user$ | async as user">
+  <div>
+    <strong>The Great Debate</strong>
+    <span>{{ getDisplayName(user) }}</span>
+  </div>
 
-    <button type="button" (click)="signOut()">
-      Sign out
-    </button>
-  </header>
+  <button type="button" (click)="signOut()">
+    Sign out
+  </button>
+</header>
 
-  <main>
-    <app-question-response></app-question-response>
-  </main>
-</ng-container>
-
-<ng-template #signedOut>
-  <app-auth-panel></app-auth-panel>
-</ng-template>
+<main>
+  <app-question-response></app-question-response>
+</main>
