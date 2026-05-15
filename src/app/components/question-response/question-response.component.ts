@@ -2,11 +2,15 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { DebateService, DebateResponse } from '../../services/debate.service';
+import { ApiConfigService } from '../../services/api-config.service';
 
 interface ChatMessage {
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'narrator';
   text: string;
   timestamp: Date;
+  displayName?: string;
+  partyId?: string;
+  modelInfo?: string;
 }
 
 @Component({
@@ -23,14 +27,27 @@ export class QuestionResponseComponent implements OnInit {
   activeQuestion: string | null = null;
   isLoading = false;
   errorMessage: string | null = null;
+  missingApiKeys: string[] = [];
+  showApiKeyPanel = false;
+  apiKeyInput: Record<string, string> = {};
 
   constructor(
     private formBuilder: FormBuilder,
-    private debateService: DebateService
+    private debateService: DebateService,
+    private apiConfigService: ApiConfigService
   ) {}
 
   ngOnInit(): void {
     this.initializeForm();
+    this.checkApiKeys();
+  }
+
+  private checkApiKeys(): void {
+    this.missingApiKeys = this.apiConfigService.getRequiredKeys();
+    if (this.missingApiKeys.length > 0) {
+      this.showApiKeyPanel = true;
+      this.errorMessage = `⚠️ Missing API keys: ${this.missingApiKeys.join(', ')}`;
+    }
   }
 
   private initializeForm(): void {
@@ -40,6 +57,13 @@ export class QuestionResponseComponent implements OnInit {
   }
 
   submitQuestion(): void {
+    // Check API keys first
+    if (this.apiConfigService.getRequiredKeys().length > 0) {
+      this.showApiKeyPanel = true;
+      this.errorMessage = '⚠️ Please configure API keys first';
+      return;
+    }
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -53,34 +77,57 @@ export class QuestionResponseComponent implements OnInit {
     this.isLoading = true;
     this.errorMessage = null;
     this.activeQuestion = question;
-    this.messages.push({
-      role: 'user',
-      text: question,
-      timestamp: new Date()
-    });
     this.form.reset();
 
     this.debateService.askQuestion(question).subscribe({
       next: (response: DebateResponse) => {
         this.responses.unshift(response);
-        this.messages.push({
-          role: 'assistant',
-          text: response.response,
-          timestamp: response.timestamp
+        // Add all individual debate messages to the chat (excluding user messages)
+        response.messages.forEach(msg => {
+          // Skip user messages - they're displayed in the "Current question" box
+          if (msg.partyId === 'user') {
+            return;
+          }
+          this.messages.push({
+            role: msg.partyId === 'narrator' ? 'narrator' : 'assistant',
+            text: msg.content,
+            timestamp: msg.timestamp,
+            displayName: msg.displayName,
+            partyId: msg.partyId,
+            modelInfo: msg.modelInfo
+          });
         });
         this.isLoading = false;
       },
       error: (error: any) => {
-        this.errorMessage = 'Failed to get response. Please try again.';
-        this.messages.push({
-          role: 'assistant',
-          text: 'Sorry, I could not generate a response right now.',
-          timestamp: new Date()
-        });
+        this.errorMessage = `Error: ${error?.message || 'Failed to get response'}. Check API keys and try again.`;
         this.isLoading = false;
-        console.error('Error:', error);
+        console.error('Debate error:', error);
       }
     });
+  }
+
+  saveApiKeys(): void {
+    const config: any = {};
+    if (this.apiKeyInput['openai']) config.openaiKey = this.apiKeyInput['openai'];
+    if (this.apiKeyInput['anthropic']) config.anthropicKey = this.apiKeyInput['anthropic'];
+    if (this.apiKeyInput['google']) config.googleKey = this.apiKeyInput['google'];
+
+    this.apiConfigService.saveConfig(config);
+    this.checkApiKeys();
+    this.showApiKeyPanel = false;
+    this.apiKeyInput = {};
+    
+    if (this.missingApiKeys.length === 0) {
+      this.errorMessage = '✅ API keys configured successfully!';
+      setTimeout(() => {
+        this.errorMessage = null;
+      }, 3000);
+    }
+  }
+
+  toggleApiKeyPanel(): void {
+    this.showApiKeyPanel = !this.showApiKeyPanel;
   }
 
   clearHistory(): void {

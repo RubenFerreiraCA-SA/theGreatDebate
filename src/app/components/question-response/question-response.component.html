@@ -4,6 +4,44 @@
     <p class="subtitle">Ask one question at a time and follow the conversation</p>
   </div>
 
+  <!-- API Key Configuration Panel -->
+  <div class="api-key-panel" *ngIf="missingApiKeys.length > 0">
+    <div class="api-key-header">
+      <span class="api-key-title">🔑 API Configuration Required</span>
+      <button class="toggle-btn" (click)="toggleApiKeyPanel()" type="button">
+        {{ showApiKeyPanel ? '▼' : '▶' }}
+      </button>
+    </div>
+    <div class="api-key-form" *ngIf="showApiKeyPanel">
+      <p class="api-key-info">Enter your API keys to enable real AI debate. Keys are stored locally in your browser.</p>
+      <div class="form-group" *ngIf="missingApiKeys.includes('OPENAI_API_KEY')">
+        <label>OpenAI API Key</label>
+        <input type="password" 
+          placeholder="sk-..." 
+          [(ngModel)]="apiKeyInput['openai']"
+          (keyup.enter)="saveApiKeys()"
+        />
+      </div>
+      <div class="form-group" *ngIf="missingApiKeys.includes('ANTHROPIC_API_KEY')">
+        <label>Anthropic API Key</label>
+        <input type="password" 
+          placeholder="sk-ant-..." 
+          [(ngModel)]="apiKeyInput['anthropic']"
+          (keyup.enter)="saveApiKeys()"
+        />
+      </div>
+      <div class="form-group" *ngIf="missingApiKeys.includes('GOOGLE_API_KEY')">
+        <label>Google API Key</label>
+        <input type="password" 
+          placeholder="Your Google API key" 
+          [(ngModel)]="apiKeyInput['google']"
+          (keyup.enter)="saveApiKeys()"
+        />
+      </div>
+      <button class="save-btn" (click)="saveApiKeys()" type="button">Save API Keys</button>
+    </div>
+  </div>
+
   <div class="active-question" *ngIf="activeQuestion">
     <span class="active-question-label">Current question</span>
     <p>{{ activeQuestion }}</p>
@@ -11,13 +49,18 @@
 
   <div class="conversation-section" *ngIf="messages.length > 0 || isLoading">
     <div class="conversation-list">
-      <div class="message" *ngFor="let message of messages" [ngClass]="'message-' + message.role">
-        <div class="bubble">
+      <div class="message" *ngFor="let message of messages" [ngClass]="'message-' + message.role" [attr.data-party]="message.partyId">
+        <div class="speaker-label" *ngIf="message.role !== 'user'">
+          <div class="speaker-name">{{ message.displayName }}</div>
+          <div class="speaker-model" *ngIf="message.modelInfo">{{ message.modelInfo }}</div>
+        </div>
+        <div class="bubble" [ngClass]="'bubble-' + message.partyId">
           {{ message.text }}
         </div>
       </div>
 
       <div class="message message-assistant" *ngIf="isLoading">
+        <div class="speaker-label">Thinking...</div>
         <div class="bubble loading-bubble">
           <span class="dot"></span>
           <span class="dot"></span>
@@ -27,7 +70,7 @@
     </div>
   </div>
 
-  <div class="question-form-section">
+  <div class="question-form-section" *ngIf="!isLoading">
     <form [formGroup]="form" (ngSubmit)="submitQuestion()" class="question-form">
       <div class="input-row">
         <input
