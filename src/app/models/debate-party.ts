@@ -1,3 +1,6 @@
+import { DebatePartyId } from "./debate-party-id";
+import { DebateProvider } from "./debate-provider";
+
 export interface DebateParty {
   id: Exclude<DebatePartyId, 'user'>;
   name: string;
