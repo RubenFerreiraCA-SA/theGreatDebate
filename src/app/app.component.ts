@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { QuestionResponseComponent } from './components/question-response/question-response.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [QuestionResponseComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
