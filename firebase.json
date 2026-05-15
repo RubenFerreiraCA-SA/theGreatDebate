@@ -17,6 +17,9 @@
     }
   ],
   "hosting": {
+    "predeploy": [
+      "npm run build"
+    ],
     "public": "dist/ai-debate/browser",
     "ignore": [
       "firebase.json",
