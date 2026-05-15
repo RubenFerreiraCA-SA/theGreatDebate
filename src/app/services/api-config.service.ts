@@ -2,57 +2,37 @@ import { Injectable } from '@angular/core';
 
 export interface ApiConfig {
   debateApiBaseUrl: string;
-  openAiApiKey?: string;
-  anthropicApiKey?: string;
-  googleApiKey?: string;
 }
 
 @Injectable({
   providedIn: 'root'
 })
 export class ApiConfigService {
-  private readonly storageKey = 'ai_debate_config';
+  private readonly defaultConfig: ApiConfig = {
+    debateApiBaseUrl: '/api/debate'
+  };
 
   getConfig(): ApiConfig {
-    const rawConfig = localStorage.getItem(this.storageKey);
-
-    if (!rawConfig) {
-      return {
-        debateApiBaseUrl: '/api/debate'
-      };
-    }
-
-    return JSON.parse(rawConfig) as ApiConfig;
-  }
-
-  saveConfig(config: ApiConfig): void {
-    localStorage.setItem(
-      this.storageKey,
-      JSON.stringify(config)
-    );
+    return this.defaultConfig;
   }
 
   getDebateApiBaseUrl(): string {
-    return this.getConfig().debateApiBaseUrl;
+    return this.defaultConfig.debateApiBaseUrl;
   }
 
   getRequiredKeys(): Array<keyof ApiConfig> {
-    return [
-      'openAiApiKey',
-      'anthropicApiKey',
-      'googleApiKey'
-    ];
+    return [];
   }
 
   hasAllRequiredKeys(): boolean {
-    const config = this.getConfig();
+    return true;
+  }
 
-    return this.getRequiredKeys().every(
-      key => !!config[key]
-    );
+  saveConfig(_: ApiConfig): void {
+    // No-op. Frontend should not save AI provider keys.
   }
 
   clearConfig(): void {
-    localStorage.removeItem(this.storageKey);
+    // No-op.
   }
 }
