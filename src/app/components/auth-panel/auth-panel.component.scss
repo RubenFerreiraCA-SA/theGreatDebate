@@ -79,9 +79,20 @@ button {
 
 .google-btn {
   width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
   background: #ffffff;
   color: #344054;
   border: 1px solid #d0d5dd;
+}
+
+.google-logo {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
 }
 
 .primary-btn {
