@@ -1,0 +1,46 @@
+export type DebateStyle =
+  | 'couch'
+  | 'pub'
+  | 'dinner'
+  | 'podcast'
+  | 'boardroom'
+  | 'conference';
+
+export type NarratorStyle =
+  | 'chaos-host'
+  | 'sharp-judge'
+  | 'comedian'
+  | 'professor'
+  | 'sports-commentator';
+
+export type BanterLevel =
+  | 'none'
+  | 'light'
+  | 'spicy';
+
+export type HumourLevel =
+  | 'dry'
+  | 'balanced'
+  | 'unhinged';
+
+export type ExpertPersonality =
+  | 'systems-thinker'
+  | 'contrarian'
+  | 'operator'
+  | 'optimist'
+  | 'skeptic'
+  | 'comedian'
+  | 'academic'
+  | 'wild-card';
+
+export interface DebateSettings {
+  debaterCount: number;
+  maxRounds: number;
+  endOnConsensus: boolean;
+  debateStyle: DebateStyle;
+  narratorStyle: NarratorStyle;
+  banterLevel: BanterLevel;
+  humourLevel: HumourLevel;
+  responseParagraphs: number;
+  expertPersonalities: ExpertPersonality[];
+}
