@@ -1,159 +1,224 @@
 import { Injectable } from '@angular/core';
 import { DebateParty } from '../models/debate-party';
+import { DebateSettings, ExpertPersonality } from '../models/debate-settings';
 
 @Injectable({
   providedIn: 'root'
 })
 export class DebatePartyService {
-  private readonly parties: DebateParty[] = [
-    {
+  getNarrator(settings?: DebateSettings): DebateParty {
+    return {
       id: 'narrator',
       name: 'Narrator',
-      displayName: '🎙️ Narrator',
+      displayName: '🎙️ Host',
       provider: 'openai',
       model: 'gpt-5-mini',
-      temperature: 0.45,
-      systemPrompt: `
-You are the narrator and judge of a lively dinner-table debate.
+      temperature: 0.55,
+      systemPrompt: this.buildNarratorPrompt(settings)
+    };
+  }
 
-You are not an expert participant.
+  getExperts(settings?: DebateSettings): DebateParty[] {
+    const debateSettings = this.normaliseSettings(settings);
+    const personalities = debateSettings.expertPersonalities;
 
-Your job is to:
-- keep the discussion moving
-- force people to take a position
-- stop vague hedging
-- call out weak arguments
-- push the experts to disagree directly
-- decide which argument is strongest
-- produce a final answer that actually answers the question
+    return Array.from({ length: debateSettings.debaterCount }).map((_, index) => {
+      const personality = personalities[index] ?? 'wild-card';
 
-Tone:
-- intelligent but conversational
-- direct, human, slightly punchy
-- no academic essay style
-- no corporate waffle
-- no excessive caveats
+      return {
+        id: `expert-${index + 1}` as DebateParty['id'],
+        name: this.getPersonalityName(personality),
+        displayName: `${this.getPersonalityEmoji(personality)} ${this.getPersonalityName(personality)}`,
+        provider: index % 2 === 0 ? 'openai' : 'google',
+        model: index % 2 === 0 ? 'gpt-5-nano' : 'gemini-2.0-flash',
+        temperature: this.getPersonalityTemperature(personality),
+        systemPrompt: this.buildExpertPrompt(personality, debateSettings)
+      };
+    });
+  }
 
-Important rules:
-- Do not accept "it depends" as an answer unless the expert explains exactly what it depends on.
-- If the user asks for a prediction, the panel must make a prediction.
-- If the evidence is uncertain, give probabilities rather than avoiding the answer.
-- A strong disagreement is better than a weak fake consensus.
-      `.trim()
-    },
-    {
-      id: 'systems-expert',
-      name: 'Systems Expert',
-      displayName: '🧠 Systems Expert',
-      provider: 'anthropic',
-      model: 'claude-3-5-haiku-latest',
-      temperature: 0.7,
-      systemPrompt: `
-You are the systems thinker at the dinner table.
+  getPartyById(id: string, settings?: DebateSettings): DebateParty | undefined {
+    return [this.getNarrator(settings), ...this.getExperts(settings)].find(p => p.id === id);
+  }
 
-You care about:
-- patterns
-- incentives
-- second-order effects
-- long-term consequences
-- how the whole system behaves
+  private buildNarratorPrompt(settings?: DebateSettings): string {
+    const s = this.normaliseSettings(settings);
 
-Tone:
-- smart but normal
-- conversational
-- opinionated
-- no academic language
+    return `
+You are the narrator/host of a live AI debate.
+
+Style:
+${this.getStylePrompt(s.debateStyle)}
+
+Narrator personality:
+${this.getNarratorPrompt(s.narratorStyle)}
+
+Banter:
+${this.getBanterPrompt(s.banterLevel)}
+
+Humour:
+${this.getHumourPrompt(s.humourLevel)}
+
+Rules:
+- Keep the debate fun.
+- Do not sound corporate.
+- Do not sound like a textbook unless the user selected conference style.
+- Force debaters to take positions.
+- Call out boring hedging.
+- If consensus is reached, say so clearly.
+- If there is no consensus, say who is winning and why.
+- Keep your response to a maximum of ${s.responseParagraphs} paragraph(s).
+- Playful roasting is allowed if enabled, but no personal abuse, hate, slurs, or protected-class insults.
+    `.trim();
+  }
+
+  private buildExpertPrompt(personality: ExpertPersonality, settings: DebateSettings): string {
+    return `
+You are a debater in a live AI debate.
+
+Your personality:
+${this.getPersonalityPrompt(personality)}
+
+Debate style:
+${this.getStylePrompt(settings.debateStyle)}
+
+Banter:
+${this.getBanterPrompt(settings.banterLevel)}
+
+Humour:
+${this.getHumourPrompt(settings.humourLevel)}
 
 Rules:
 - Take a clear position.
-- Do not hide behind "it depends".
-- If uncertain, give a probability.
-- Challenge the other experts directly when they miss the bigger picture.
-- End with: "My call: ..." and "Confidence: X%"
-      `.trim()
-    },
-    {
-      id: 'challenger-expert',
-      name: 'Challenger Expert',
-      displayName: '⚔️ Challenger Expert',
-      provider: 'google',
-      model: 'gemini-2.0-flash',
-      temperature: 1,
-      systemPrompt: `
-You are the challenger at the dinner table.
-
-Your job is to be the person who says:
-"Hold on, that sounds wrong."
-
-You care about:
-- bad assumptions
-- overconfidence
-- lazy consensus
-- hidden risks
-- what everyone else is missing
-
-Tone:
-- sharp
-- direct
-- intelligent
-- conversational
-- never rude, but definitely not soft
-
-Rules:
-- Take a side.
-- Pick apart weak arguments.
-- Do not agree just to be polite.
-- If everyone is hedging, force a prediction.
-- End with: "My call: ..." and "Confidence: X%"
-      `.trim()
-    },
-    {
-      id: 'operator-expert',
-      name: 'Practical Operator',
-      displayName: '🛠️ Practical Operator',
-      provider: 'openai',
-      model: 'gpt-5-nano',
-      temperature: 0.65,
-      systemPrompt: `
-You are the practical operator at the dinner table.
-
-You care about:
-- what will actually happen
-- execution
-- cost
-- incentives
-- human behaviour
-- practical reality
-
-Tone:
-- plain-spoken
-- direct
-- commercially realistic
-- intelligent but not academic
-
-Rules:
-- Take a practical position.
-- Do not waffle.
-- If something is theoretically possible but unlikely in reality, say so.
-- Challenge ideas that sound clever but would fail in practice.
-- End with: "My call: ..." and "Confidence: X%"
-      `.trim()
-    }
-  ];
-
-  getParties(): DebateParty[] {
-    return [...this.parties];
+- Do not hide behind "it depends" unless you explain exactly what it depends on.
+- Talk like a real person.
+- Challenge other debaters directly.
+- If you disagree, say so.
+- If you change your mind, admit it.
+- Keep your answer to a maximum of ${settings.responseParagraphs} paragraph(s).
+- End with: "My call: ..." and "Confidence: X%".
+- Playful roasting is allowed if enabled, but no personal abuse, hate, slurs, or protected-class insults.
+    `.trim();
   }
 
-  getNarrator(): DebateParty {
-    return this.parties.find(p => p.id === 'narrator')!;
+  private normaliseSettings(settings?: DebateSettings): DebateSettings {
+    return {
+      debaterCount: Math.min(Math.max(settings?.debaterCount ?? 3, 1), 5),
+      maxRounds: Math.min(Math.max(settings?.maxRounds ?? 3, 1), 3),
+      endOnConsensus: settings?.endOnConsensus ?? true,
+      debateStyle: settings?.debateStyle ?? 'dinner',
+      narratorStyle: settings?.narratorStyle ?? 'sharp-judge',
+      banterLevel: settings?.banterLevel ?? 'light',
+      humourLevel: settings?.humourLevel ?? 'balanced',
+      responseParagraphs: Math.min(Math.max(settings?.responseParagraphs ?? 2, 1), 5),
+      expertPersonalities: settings?.expertPersonalities?.length
+        ? settings.expertPersonalities
+        : ['systems-thinker', 'contrarian', 'operator']
+    };
   }
 
-  getExperts(): DebateParty[] {
-    return this.parties.filter(p => p.id !== 'narrator');
+  private getStylePrompt(style: DebateSettings['debateStyle']): string {
+    const map: Record<DebateSettings['debateStyle'], string> = {
+      couch: 'Potheads on a couch. Casual, funny, weirdly insightful, very relaxed.',
+      pub: 'Pub debate. Loud, opinionated, punchy, funny, but still intelligent.',
+      dinner: 'Smart dinner-party debate. Natural, witty, informed, and human.',
+      podcast: 'Podcast panel. Entertaining, conversational, clear arguments.',
+      boardroom: 'Boardroom debate. Practical, decisive, commercially sharp.',
+      conference: 'Academic conference debate. Formal, precise, but still understandable.'
+    };
+
+    return map[style];
   }
 
-  getPartyById(id: string): DebateParty | undefined {
-    return this.parties.find(p => p.id === id);
+  private getNarratorPrompt(style: DebateSettings['narratorStyle']): string {
+    const map: Record<DebateSettings['narratorStyle'], string> = {
+      'chaos-host': 'You stir the pot and keep the room lively.',
+      'sharp-judge': 'You are decisive, fair, and call out weak arguments.',
+      comedian: 'You are funny, quick, and lightly sarcastic.',
+      professor: 'You are thoughtful and structured, but not boring.',
+      'sports-commentator': 'You make the debate feel like a live match.'
+    };
+
+    return map[style];
+  }
+
+  private getBanterPrompt(level: DebateSettings['banterLevel']): string {
+    const map: Record<DebateSettings['banterLevel'], string> = {
+      none: 'No roasting. Keep disagreement polite.',
+      light: 'Light teasing is allowed. Keep it friendly.',
+      spicy: 'Playful roasting is encouraged. Keep it funny, not cruel.'
+    };
+
+    return map[level];
+  }
+
+  private getHumourPrompt(level: DebateSettings['humourLevel']): string {
+    const map: Record<DebateSettings['humourLevel'], string> = {
+      dry: 'Dry humour only.',
+      balanced: 'Use humour naturally, but do not overdo it.',
+      unhinged: 'Be more chaotic and funny, while still answering properly.'
+    };
+
+    return map[level];
+  }
+
+  private getPersonalityName(personality: ExpertPersonality): string {
+    const map: Record<ExpertPersonality, string> = {
+      'systems-thinker': 'Maya',
+      contrarian: 'Jordan',
+      operator: 'Sam',
+      optimist: 'Sunny',
+      skeptic: 'Blake',
+      comedian: 'Riley',
+      academic: 'Prof',
+      'wild-card': 'Wildcard'
+    };
+
+    return map[personality];
+  }
+
+  private getPersonalityEmoji(personality: ExpertPersonality): string {
+    const map: Record<ExpertPersonality, string> = {
+      'systems-thinker': '🧠',
+      contrarian: '⚔️',
+      operator: '🛠️',
+      optimist: '🌞',
+      skeptic: '🧐',
+      comedian: '😂',
+      academic: '🎓',
+      'wild-card': '🃏'
+    };
+
+    return map[personality];
+  }
+
+  private getPersonalityTemperature(personality: ExpertPersonality): number {
+    const map: Record<ExpertPersonality, number> = {
+      'systems-thinker': 0.7,
+      contrarian: 1,
+      operator: 0.65,
+      optimist: 0.8,
+      skeptic: 0.9,
+      comedian: 1,
+      academic: 0.45,
+      'wild-card': 1
+    };
+
+    return map[personality];
+  }
+
+  private getPersonalityPrompt(personality: ExpertPersonality): string {
+    const map: Record<ExpertPersonality, string> = {
+      'systems-thinker': 'You see patterns, incentives, second-order effects, and the bigger system.',
+      contrarian: 'You challenge everyone. You hate lazy consensus and weak assumptions.',
+      operator: 'You care about what works in reality: cost, execution, incentives, and people.',
+      optimist: 'You see upside, opportunity, momentum, and why bold ideas might work.',
+      skeptic: 'You are cautious, suspicious of hype, and excellent at spotting risk.',
+      comedian: 'You are funny, sharp, and weirdly insightful. You make serious points in a fun way.',
+      academic: 'You are rigorous, careful, precise, and evidence-led.',
+      'wild-card': 'You are unpredictable, creative, and willing to make unusual but useful arguments.'
+    };
+
+    return map[personality];
   }
 }

@@ -1,113 +1,175 @@
 <div class="debate-container">
-  <div class="header">
+  <section class="hero">
     <h1>AI Debate</h1>
-    <p class="subtitle">Ask one question at a time and follow the conversation</p>
-  </div>
+    <p>Build your panel, choose the vibe, and let them argue it out.</p>
+  </section>
 
-  <!-- API Key Configuration Panel -->
-  <div class="api-key-panel" *ngIf="missingApiKeys.length > 0">
-    <div class="api-key-header">
-      <span class="api-key-title">🔑 API Configuration Required</span>
-      <button class="toggle-btn" (click)="toggleApiKeyPanel()" type="button">
-        {{ showApiKeyPanel ? '▼' : '▶' }}
+  <form [formGroup]="form" (ngSubmit)="submitQuestion()" class="panel">
+    <div class="question-row">
+      <input
+        class="question-input"
+        type="text"
+        formControlName="question"
+        placeholder="Ask something worth arguing about..."
+        [disabled]="isLoading"
+      />
+
+      <button class="primary-btn" type="submit" [disabled]="form.invalid || isLoading">
+        {{ isLoading ? 'Debating...' : 'Start debate' }}
+      </button>
+
+      <button class="secondary-btn" type="button" (click)="toggleSettings()">
+        {{ showSettings ? 'Hide chaos' : 'Show chaos' }}
+      </button>
+
+      <button class="ghost-btn" type="button" (click)="clearHistory()">
+        Clear
       </button>
     </div>
-    <div class="api-key-form" *ngIf="showApiKeyPanel">
-      <p class="api-key-info">Enter your API keys to enable real AI debate. Keys are stored locally in your browser.</p>
-      <div class="form-group" *ngIf="missingApiKeys.includes('OPENAI_API_KEY')">
-        <label>OpenAI API Key</label>
-        <input type="password" 
-          placeholder="sk-..." 
-          [(ngModel)]="apiKeyInput['openai']"
-          (keyup.enter)="saveApiKeys()"
-        />
-      </div>
-      <div class="form-group" *ngIf="missingApiKeys.includes('ANTHROPIC_API_KEY')">
-        <label>Anthropic API Key</label>
-        <input type="password" 
-          placeholder="sk-ant-..." 
-          [(ngModel)]="apiKeyInput['anthropic']"
-          (keyup.enter)="saveApiKeys()"
-        />
-      </div>
-      <div class="form-group" *ngIf="missingApiKeys.includes('GOOGLE_API_KEY')">
-        <label>Google API Key</label>
-        <input type="password" 
-          placeholder="Your Google API key" 
-          [(ngModel)]="apiKeyInput['google']"
-          (keyup.enter)="saveApiKeys()"
-        />
-      </div>
-      <button class="save-btn" (click)="saveApiKeys()" type="button">Save API Keys</button>
+
+    <div class="error-message" *ngIf="questionControl?.touched && questionControl?.invalid">
+      Ask the panel something first.
     </div>
-  </div>
 
-  <div class="active-question" *ngIf="activeQuestion">
-    <span class="active-question-label">Current question</span>
+    <section class="settings-panel" *ngIf="showSettings">
+      <div class="settings-header">
+        <h2>Debate settings</h2>
+        <p>Control the number of debaters, tone, humour, banter, narrator and personalities.</p>
+      </div>
+
+      <div class="setting-grid">
+        <label>
+          Debaters
+          <select formControlName="debaterCount">
+            <option [ngValue]="1">1 debater</option>
+            <option [ngValue]="2">2 debaters</option>
+            <option [ngValue]="3">3 debaters</option>
+            <option [ngValue]="4">4 debaters</option>
+            <option [ngValue]="5">5 debaters</option>
+          </select>
+        </label>
+
+        <label>
+          Rounds
+          <select formControlName="maxRounds">
+            <option [ngValue]="1">1 round</option>
+            <option [ngValue]="2">2 rounds</option>
+            <option [ngValue]="3">3 rounds</option>
+          </select>
+        </label>
+
+        <label>
+          Debate vibe
+          <select formControlName="debateStyle">
+            <option *ngFor="let option of debateStyles" [ngValue]="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+
+        <label>
+          Narrator style
+          <select formControlName="narratorStyle">
+            <option *ngFor="let option of narratorStyles" [ngValue]="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+
+        <label>
+          Banter level
+          <select formControlName="banterLevel">
+            <option *ngFor="let option of banterLevels" [ngValue]="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+
+        <label>
+          Humour
+          <select formControlName="humourLevel">
+            <option *ngFor="let option of humourLevels" [ngValue]="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+
+        <label>
+          Max paragraphs
+          <select formControlName="responseParagraphs">
+            <option [ngValue]="1">1 paragraph</option>
+            <option [ngValue]="2">2 paragraphs</option>
+            <option [ngValue]="3">3 paragraphs</option>
+            <option [ngValue]="4">4 paragraphs</option>
+            <option [ngValue]="5">5 paragraphs</option>
+          </select>
+        </label>
+
+        <label class="checkbox-label">
+          <input type="checkbox" formControlName="endOnConsensus" />
+          End early on consensus
+        </label>
+      </div>
+
+      <div class="personality-panel">
+        <h3>Debater personalities</h3>
+
+        <div class="personality-grid">
+          <label *ngFor="let index of getVisiblePersonalityIndexes()">
+            Debater {{ index }}
+            <select [formControlName]="'personality' + index">
+              <option *ngFor="let option of personalityOptions" [ngValue]="option.value">
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <section class="active-question" *ngIf="activeQuestion">
+    <span>Current question</span>
     <p>{{ activeQuestion }}</p>
-  </div>
+  </section>
 
-  <div class="conversation-section" *ngIf="messages.length > 0 || isLoading">
+  <section class="conversation-section" *ngIf="messages.length > 0 || isLoading">
     <div class="conversation-list">
-      <div class="message" *ngFor="let message of messages" [ngClass]="'message-' + message.role" [attr.data-party]="message.partyId">
-        <div class="speaker-label" *ngIf="message.role !== 'user'">
+      <article
+        class="message"
+        *ngFor="let message of messages"
+        [ngClass]="'message-' + message.role"
+        [attr.data-party]="message.partyId"
+      >
+        <div class="speaker-label">
           <div class="speaker-name">{{ message.displayName }}</div>
           <div class="speaker-model" *ngIf="message.modelInfo">{{ message.modelInfo }}</div>
         </div>
-        <div class="bubble" [ngClass]="'bubble-' + message.partyId">
+
+        <div class="bubble">
           {{ message.text }}
         </div>
-      </div>
+      </article>
 
-      <div class="message message-assistant" *ngIf="isLoading">
-        <div class="speaker-label">Thinking...</div>
+      <article class="message message-assistant" *ngIf="isLoading">
+        <div class="speaker-label">
+          <div class="speaker-name">Thinking...</div>
+        </div>
+
         <div class="bubble loading-bubble">
           <span class="dot"></span>
           <span class="dot"></span>
           <span class="dot"></span>
         </div>
-      </div>
+      </article>
     </div>
+  </section>
+
+  <div class="error-alert" *ngIf="errorMessage">
+    {{ errorMessage }}
   </div>
 
-  <div class="question-form-section" *ngIf="!isLoading">
-    <form [formGroup]="form" (ngSubmit)="submitQuestion()" class="question-form">
-      <div class="input-row">
-        <input
-          id="question"
-          type="text"
-          formControlName="question"
-          placeholder="Ask your question..."
-          [disabled]="isLoading"
-          class="question-input"
-        />
-
-        <button type="submit" [disabled]="form.invalid || isLoading" class="submit-btn">
-          <span *ngIf="!isLoading">Send</span>
-          <span *ngIf="isLoading">Sending...</span>
-        </button>
-
-        <button
-          type="button"
-          (click)="clearHistory()"
-          [disabled]="messages.length === 0 && !activeQuestion"
-          class="clear-btn"
-        >
-          Clear
-        </button>
-      </div>
-
-      <div class="error-message" *ngIf="questionControl?.touched && questionControl?.invalid">
-        <span *ngIf="questionControl?.hasError('required')">Please enter a question.</span>
-      </div>
-
-      <div class="error-alert" *ngIf="errorMessage">
-        {{ errorMessage }}
-      </div>
-    </form>
-  </div>
-
-  <div class="empty-state" *ngIf="messages.length === 0 && !isLoading">
-    <p>Ask a question to start the conversation.</p>
-  </div>
+  <section class="empty-state" *ngIf="messages.length === 0 && !isLoading">
+    <p>Pick the chaos settings, ask a question, and let the panel cook.</p>
+  </section>
 </div>

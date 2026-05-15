@@ -6,23 +6,22 @@ import { DebateApiResponse } from '../models/debate-api-response';
 import { DebateMessage } from '../models/debate-message';
 import { DebateOrchestrationResponse } from '../models/debate-orchestration-response';
 import { DebateParty } from '../models/debate-party';
-
-const MAX_ROUNDS = 3;
+import { DebateSettings } from '../models/debate-settings';
 
 @Injectable({
-  providedIn: 'root',
+  providedIn: 'root'
 })
 export class DebateOrchestrationService {
   constructor(
     private readonly partyService: DebatePartyService,
-    private readonly apiService: DebateApiService,
+    private readonly apiService: DebateApiService
   ) {}
 
-  askQuestion(question: string): Observable<DebateOrchestrationResponse> {
+  askQuestion(question: string, settings: DebateSettings): Observable<DebateOrchestrationResponse> {
     return new Observable<DebateOrchestrationResponse>((subscriber) => {
       const cleanQuestion = question.trim();
-      const narrator = this.partyService.getNarrator();
-      const experts = this.partyService.getExperts();
+      const narrator = this.partyService.getNarrator(settings);
+      const experts = this.partyService.getExperts(settings);
 
       let messages: DebateMessage[] = [
         {
@@ -30,82 +29,66 @@ export class DebateOrchestrationService {
           content: cleanQuestion,
           round: 0,
           messageType: 'question',
-          timestamp: new Date(),
-        },
+          timestamp: new Date()
+        }
       ];
 
       let isCancelled = false;
 
       const emitSnapshot = (): void => {
-        if (isCancelled) {
-          return;
+        if (!isCancelled) {
+          subscriber.next({
+            question: cleanQuestion,
+            messages,
+            finalAnswer: this.extractFinalAnswer(messages),
+            timestamp: new Date()
+          });
         }
-
-        subscriber.next({
-          question: cleanQuestion,
-          messages,
-          finalAnswer: this.extractFinalAnswer(messages),
-          timestamp: new Date(),
-        });
       };
 
       const runDebate = async (): Promise<void> => {
         try {
           messages = await firstValueFrom(
-            this.askNarratorForOpening(cleanQuestion, messages, narrator),
+            this.askNarratorForOpening(cleanQuestion, messages, narrator, settings)
           );
           emitSnapshot();
 
-          for (
-            let roundNumber = 1;
-            roundNumber <= MAX_ROUNDS;
-            roundNumber += 1
-          ) {
+          for (let roundNumber = 1; roundNumber <= settings.maxRounds; roundNumber += 1) {
             for (const expert of experts) {
-              if (isCancelled) {
-                return;
-              }
+              if (isCancelled) return;
 
               const expertResponse = await firstValueFrom(
                 this.apiService.askParty({
                   party: expert,
-                  question: this.buildExpertPrompt(cleanQuestion, roundNumber),
+                  question: this.buildExpertRoundPrompt(cleanQuestion, roundNumber, settings),
                   messages,
                   context: {
                     roundNumber,
-                    previousSummary: this.extractPreviousSummary(messages),
-                  },
-                }),
+                    previousSummary: this.extractPreviousSummary(messages)
+                  }
+                })
               );
 
               messages = [
                 ...messages,
-                this.toMessage(expertResponse, roundNumber, 'answer'),
+                this.toMessage(expertResponse, roundNumber, 'answer')
               ];
+
               emitSnapshot();
             }
 
-            if (isCancelled) {
-              return;
-            }
-
             messages = await firstValueFrom(
-              this.askNarratorForRoundSummary(
-                cleanQuestion,
-                messages,
-                narrator,
-                roundNumber,
-              ),
+              this.askNarratorForRoundSummary(cleanQuestion, messages, narrator, roundNumber, settings)
             );
             emitSnapshot();
-          }
 
-          if (isCancelled) {
-            return;
+            if (settings.endOnConsensus && this.hasConsensus(messages)) {
+              break;
+            }
           }
 
           messages = await firstValueFrom(
-            this.askNarratorForFinalAnswer(cleanQuestion, messages, narrator),
+            this.askNarratorForFinalAnswer(cleanQuestion, messages, narrator, settings)
           );
           emitSnapshot();
 
@@ -129,33 +112,35 @@ export class DebateOrchestrationService {
     question: string,
     messages: DebateMessage[],
     narrator: DebateParty,
+    settings: DebateSettings
   ): Observable<DebateMessage[]> {
-    return this.apiService
-      .askParty({
-        party: narrator,
-        question: `
-Open the dinner-table debate.
+    return this.apiService.askParty({
+      party: narrator,
+      question: `
+Open the debate.
 
-User question:
+Question:
 ${question}
 
-Your job:
-- reframe the question in plain English
-- tell the experts they must take a side
-- tell them to give probabilities if needed
-- do NOT answer the question yourself
+Set the scene in a fun way.
 
-Keep it short. Sound like a sharp host, not a lecturer.
+Rules:
+- Tell the debaters they must actually take a side.
+- Tell them the tone is: ${settings.debateStyle}.
+- Tell them banter level is: ${settings.banterLevel}.
+- Tell them each response must be max ${settings.responseParagraphs} paragraph(s).
+- Do not answer the question yourself.
+
+Keep it short.
       `.trim(),
-        messages,
-        context: { roundNumber: 0 },
-      })
-      .pipe(
-        map((response) => [
-          ...messages,
-          this.toMessage(response, 0, 'clarification'),
-        ]),
-      );
+      messages,
+      context: { roundNumber: 0 }
+    }).pipe(
+      map((response) => [
+        ...messages,
+        this.toMessage(response, 0, 'clarification')
+      ])
+    );
   }
 
   private askNarratorForRoundSummary(
@@ -163,137 +148,119 @@ Keep it short. Sound like a sharp host, not a lecturer.
     messages: DebateMessage[],
     narrator: DebateParty,
     roundNumber: number,
+    settings: DebateSettings
   ): Observable<DebateMessage[]> {
-    return this.apiService
-      .askParty({
-        party: narrator,
-        question: `
-You're moderating the dinner-table debate.
+    return this.apiService.askParty({
+      party: narrator,
+      question: `
+Moderate round ${roundNumber}.
 
 Original question:
 ${question}
 
-Your job:
-- call out the strongest argument
-- call out the weakest argument
-- point out who is dodging
-- stir the debate a little
-- force people to commit
-- keep things fun and sharp
+Do this:
+- Say who is winning the argument so far.
+- Say who made the weakest point.
+- Call out boring hedging.
+- Stir the pot if needed.
+- Decide whether consensus exists.
 
-Tone:
-- witty
-- conversational
-- slightly spicy
-- intelligent but casual
+Consensus rule:
+End with exactly one of:
+CONSENSUS: YES
+CONSENSUS: NO
 
-No academic summaries.
-No corporate language.
-
-End with:
-NEXT ROUND FOCUS: [one sentence]
+Keep it to max ${settings.responseParagraphs} paragraph(s).
       `.trim(),
-        messages,
-        context: {
-          roundNumber,
-          previousSummary: this.extractPreviousSummary(messages),
-        },
-      })
-      .pipe(
-        map((response) => [
-          ...messages,
-          this.toMessage(response, roundNumber, 'summary'),
-        ]),
-      );
+      messages,
+      context: {
+        roundNumber,
+        previousSummary: this.extractPreviousSummary(messages)
+      }
+    }).pipe(
+      map((response) => [
+        ...messages,
+        this.toMessage(response, roundNumber, 'summary')
+      ])
+    );
   }
 
   private askNarratorForFinalAnswer(
     question: string,
     messages: DebateMessage[],
     narrator: DebateParty,
+    settings: DebateSettings
   ): Observable<DebateMessage[]> {
-    return this.apiService
-      .askParty({
-        party: narrator,
-        question: `
-Alright, wrap this up.
+    return this.apiService.askParty({
+      party: narrator,
+      question: `
+Wrap this up.
 
 Original question:
 ${question}
 
-Give the FINAL CALL.
-
-Tone:
-- conversational
-- witty
-- intelligent but casual
-- like the host at the end of a great dinner debate
+Give the final answer.
 
 Rules:
-- actually answer the question
-- don't hedge endlessly
-- if needed, give probabilities
-- mention who made the best point
-- sound human
+- Actually answer the question.
+- Be decisive.
+- If prediction is required, make one.
+- Mention who made the best point.
+- Keep it to max ${settings.responseParagraphs} paragraph(s).
+- No corporate nonsense.
 
 Format:
 
 Final call:
-[actual answer]
+[answer]
 
-Why I'm landing there:
+Why:
 [short explanation]
 
-Best point of the debate:
+Best point:
 [who said what]
 
-Confidence level:
+Confidence:
 [X%]
 
-What could change my mind:
+What could change this:
 [short caveat]
       `.trim(),
-        messages,
-        context: {
-          roundNumber: MAX_ROUNDS,
-          previousSummary: this.extractPreviousSummary(messages),
-        },
-      })
-      .pipe(
-        map((response) => [
-          ...messages,
-          this.toMessage(response, MAX_ROUNDS + 1, 'final'),
-        ]),
-      );
+      messages,
+      context: {
+        roundNumber: settings.maxRounds,
+        previousSummary: this.extractPreviousSummary(messages)
+      }
+    }).pipe(
+      map((response) => [
+        ...messages,
+        this.toMessage(response, settings.maxRounds + 1, 'final')
+      ])
+    );
   }
 
-  private buildExpertPrompt(question: string, roundNumber: number): string {
+  private buildExpertRoundPrompt(
+    question: string,
+    roundNumber: number,
+    settings: DebateSettings
+  ): string {
     if (roundNumber === 1) {
       return `
-User question:
+Question:
 ${question}
 
-Alright, give your actual opinion.
+Give your actual opinion.
 
 Rules:
-- take a side
-- don't hedge endlessly
-- don't sound like a textbook
-- talk like a smart person at dinner
-- challenge assumptions
-- make predictions if needed
-- if uncertain, give probabilities
-- keep it conversational and punchy
-
-Important:
-- no boring summaries
-- no "there are many factors"
-- no generic safe answer
-
-End with:
-My call: ...
-Confidence: X%
-    `.trim();
+- Take a side.
+- Be fun and human.
+- Max ${settings.responseParagraphs} paragraph(s).
+- Debate style: ${settings.debateStyle}.
+- Banter level: ${settings.banterLevel}.
+- Humour level: ${settings.humourLevel}.
+- If unsure, give probabilities.
+- End with "My call: ..." and "Confidence: X%".
+      `.trim();
     }
 
     return `
@@ -302,50 +269,47 @@ Round ${roundNumber}.
 Original question:
 ${question}
 
-Now respond to the OTHER experts.
+Respond to the other debaters.
 
-Your job:
-- disagree directly where needed
-- say whose argument is weak
-- defend your position
-- if someone changed your mind, admit it
-- don't become polite and vague
-- keep it lively and conversational
-
-This should feel like smart friends arguing over dinner.
-
-End with:
-My call: ...
-Confidence: X%
-  `.trim();
+Rules:
+- Disagree directly where needed.
+- Say who you think is wrong.
+- Defend your position.
+- If someone changed your mind, admit it.
+- Max ${settings.responseParagraphs} paragraph(s).
+- End with "My call: ..." and "Confidence: X%".
+      `.trim();
   }
 
   private toMessage(
     response: DebateApiResponse,
     round: number,
-    messageType: DebateMessage['messageType'],
+    messageType: DebateMessage['messageType']
   ): DebateMessage {
     return {
       partyId: response.partyId,
       content: response.response,
       round,
       messageType,
-      timestamp: new Date(response.timestamp),
+      timestamp: new Date(response.timestamp)
     };
   }
 
-  private extractPreviousSummary(
-    messages: DebateMessage[],
-  ): string | undefined {
+  private extractPreviousSummary(messages: DebateMessage[]): string | undefined {
+    return [...messages].reverse().find(message => message.messageType === 'summary')?.content;
+  }
+
+  private hasConsensus(messages: DebateMessage[]): boolean {
     return [...messages]
       .reverse()
-      .find((message) => message.messageType === 'summary')?.content;
+      .find(message => message.messageType === 'summary')
+      ?.content.includes('CONSENSUS: YES') ?? false;
   }
 
   private extractFinalAnswer(messages: DebateMessage[]): string {
-    return (
-      [...messages].reverse().find((message) => message.messageType === 'final')
-        ?.content ?? ''
-    );
+    return [...messages]
+      .reverse()
+      .find(message => message.messageType === 'final')
+      ?.content ?? '';
   }
 }
