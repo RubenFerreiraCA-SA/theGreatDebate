@@ -25,6 +25,7 @@ export class QuestionResponseComponent implements OnInit {
   form!: FormGroup;
   responses: DebateResponse[] = [];
   messages: ChatMessage[] = [];
+  private renderedMessageCount = 0;
   activeQuestion: string | null = null;
   isLoading = false;
   errorMessage: string | null = null;
@@ -78,13 +79,19 @@ export class QuestionResponseComponent implements OnInit {
     this.isLoading = true;
     this.errorMessage = null;
     this.activeQuestion = question;
+    this.renderedMessageCount = 0;
     this.form.reset();
 
     this.debateService.askQuestion(question).subscribe({
       next: (response: DebateResponse) => {
-        this.responses.unshift(response);
-        // Add all individual debate messages to the chat (excluding user messages)
-        response.messages.forEach(msg => {
+        if (this.responses.length === 0 || this.responses[0].question !== response.question) {
+          this.responses.unshift(response);
+        } else {
+          this.responses[0] = response;
+        }
+
+        const newMessages = response.messages.slice(this.renderedMessageCount);
+        newMessages.forEach(msg => {
           // Skip user messages - they're displayed in the "Current question" box
           if (msg.partyId === 'user') {
             return;
@@ -98,7 +105,9 @@ export class QuestionResponseComponent implements OnInit {
             modelInfo: msg.modelInfo
           });
         });
-        this.isLoading = false;
+
+        this.renderedMessageCount = response.messages.length;
+        this.isLoading = !response.messages.some(msg => msg.messageType === 'final');
       },
       error: (error: any) => {
         this.errorMessage = `Error: ${error?.message || 'Failed to get response'}. Check API keys and try again.`;
@@ -134,6 +143,7 @@ export class QuestionResponseComponent implements OnInit {
   clearHistory(): void {
     this.responses = [];
     this.messages = [];
+    this.renderedMessageCount = 0;
     this.activeQuestion = null;
     this.errorMessage = null;
     this.form.reset();
