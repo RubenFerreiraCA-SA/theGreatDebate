@@ -1,8 +1,10 @@
 export interface DebateParty {
-  id: DebatePartyRole;
+  id: Exclude<DebatePartyId, 'user'>;
   name: string;
-  provider: 'openai' | 'anthropic' | 'google';
+  displayName: string;
+  provider: DebateProvider;
   model: string;
   temperature: number;
   systemPrompt: string;
 }
+

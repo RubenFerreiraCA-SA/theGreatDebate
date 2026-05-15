@@ -1,6 +1,7 @@
 export interface DebateMessage {
-  partyId: DebatePartyRole | 'user';
+  partyId: DebatePartyId;
   content: string;
   round: number;
+  messageType: DebateMessageType;
   timestamp: Date;
 }

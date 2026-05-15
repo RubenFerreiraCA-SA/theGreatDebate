@@ -1,8 +1,9 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { DebateService, DebateResponse } from '../../services/debate.service';
 import { ApiConfigService } from '../../services/api-config.service';
+import { DebateResponse } from '../../models/debate-response';
+import { DebateService } from '../../services/debate.service';
 
 interface ChatMessage {
   role: 'user' | 'assistant' | 'narrator';

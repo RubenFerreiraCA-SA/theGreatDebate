@@ -1,5 +1,5 @@
 export interface DebateApiResponse {
-  partyId: DebatePartyRole;
+  partyId: DebateParty['id'];
   response: string;
   timestamp: Date;
 }

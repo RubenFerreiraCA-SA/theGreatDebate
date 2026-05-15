@@ -1,24 +1,13 @@
 import { Injectable } from '@angular/core';
-import { Observable, of, concatMap, from, map, reduce, toArray } from 'rxjs';
-import {
-  DebateMessage,
-  DebateApiResponse,
-  DebateSession,
-  DebateRound,
-  RoundSummary
-} from './debate.models';
+import { Observable, concatMap, from, map, of, toArray } from 'rxjs';
 import { DebatePartyService } from './debate-party.service';
-import { DebateApiService } from './debate-api-service';
+import { DebateApiService } from './debate-api.service';
+import { DebateApiResponse } from '../models/debate-api-response';
+import { DebateMessage } from '../models/debate-message';
+import { DebateOrchestrationResponse } from '../models/debate-orchestration-response';
+import { DebateParty } from '../models/debate-party';
 
-const MAX_ROUNDS = 5;
-const CONSENSUS_THRESHOLD = 0.8;
-
-export interface DebateResponse {
-  question: string;
-  messages: DebateMessage[];
-  finalAnswer?: string;
-  timestamp: Date;
-}
+const MAX_ROUNDS = 3;
 
 @Injectable({
   providedIn: 'root'
@@ -29,211 +18,251 @@ export class DebateOrchestrationService {
     private readonly apiService: DebateApiService
   ) {}
 
-  /**
-   * Orchestrates a multi-round debate to reach consensus
-   * 1. Narrator clarifies the question
-   * 2. In each round:
-   *    - Each expert provides their view
-   *    - Narrator summarizes consensus/disagreements
-   *    - If consensus reached, stop
-   *    - If not, narrator asks follow-up question for next round
-   */
-  askQuestion(question: string): Observable<DebateResponse> {
+  askQuestion(question: string): Observable<DebateOrchestrationResponse> {
+    const cleanQuestion = question.trim();
     const narrator = this.partyService.getNarrator();
     const experts = this.partyService.getExperts();
 
     const initialMessages: DebateMessage[] = [
       {
         partyId: 'user',
-        content: question,
-        messageType: 'question',
+        content: cleanQuestion,
         round: 0,
+        messageType: 'question',
         timestamp: new Date()
       }
     ];
 
-    // Step 1: Get narrator clarification
-    return this.apiService.askParty({
-      party: narrator,
-      question,
-      messages: initialMessages,
-      context: {
-        roundNumber: 0
-      }
-    }).pipe(
-      concatMap(clarificationResponse => {
-        const clarificationMessage: DebateMessage = {
-          partyId: narrator.id,
-          content: clarificationResponse.response,
-          messageType: 'clarification',
-          round: 0,
-          timestamp: clarificationResponse.timestamp
-        };
-
-        const messagesAfterClarification = [
-          ...initialMessages,
-          clarificationMessage
-        ];
-
-        // Step 2: Begin iterative rounds of debate
-        return this.performDebateRounds(
-          question,
-          messagesAfterClarification,
-          experts,
-          narrator,
-          1
-        ).pipe(
-          map(finalMessages => ({
-            question,
-            messages: finalMessages,
-            finalAnswer: this.extractFinalConsensus(finalMessages),
-            timestamp: new Date()
-          }))
-        );
-      })
+    return this.askNarratorForClarification(
+      cleanQuestion,
+      initialMessages,
+      narrator
+    ).pipe(
+      concatMap(messages =>
+        this.performRound(cleanQuestion, messages, experts, narrator, 1)
+      ),
+      concatMap(messages =>
+        this.askNarratorForFinalAnswer(cleanQuestion, messages, narrator)
+      ),
+      map(messages => ({
+        question: cleanQuestion,
+        messages,
+        finalAnswer: this.extractFinalAnswer(messages),
+        timestamp: new Date()
+      }))
     );
   }
 
-  private performDebateRounds(
+  private askNarratorForClarification(
     question: string,
     messages: DebateMessage[],
-    experts: any[],
-    narrator: any,
+    narrator: DebateParty
+  ): Observable<DebateMessage[]> {
+    return this.apiService.askParty({
+      party: narrator,
+      question: `
+Clarify the user's question for the expert panel.
+
+User question:
+${question}
+
+Return:
+1. Core question
+2. Key assumptions to test
+3. What the experts must resolve
+      `.trim(),
+      messages,
+      context: { roundNumber: 0 }
+    }).pipe(
+      map(response => [
+        ...messages,
+        this.toMessage(response, 0, 'clarification')
+      ])
+    );
+  }
+
+  private performRound(
+    originalQuestion: string,
+    messages: DebateMessage[],
+    experts: DebateParty[],
+    narrator: DebateParty,
     roundNumber: number
   ): Observable<DebateMessage[]> {
     if (roundNumber > MAX_ROUNDS) {
       return of(messages);
     }
 
-    // Get responses from all experts for this round
     return from(experts).pipe(
       concatMap(expert =>
         this.apiService.askParty({
           party: expert,
-          question,
+          question: this.buildExpertPrompt(originalQuestion, roundNumber),
           messages,
           context: {
-            roundNumber
+            roundNumber,
+            previousSummary: this.extractPreviousSummary(messages)
           }
         }).pipe(
           map(response => this.toMessage(response, roundNumber, 'answer'))
         )
       ),
       toArray(),
-      concatMap(expertResponses => {
-        // All expert responses collected, now get narrator summary
-        const messagesWithResponses = [...messages, ...expertResponses];
+      concatMap(expertMessages => {
+        const messagesWithExperts = [...messages, ...expertMessages];
 
-        return this.apiService.askParty({
-          party: narrator,
-          question,
-          messages: messagesWithResponses,
-          context: {
-            roundNumber,
-            previousSummary: this.extractPreviousSummary(messages)
-          }
-        }).pipe(
-          concatMap(summaryResponse => {
-            const summaryMessage: DebateMessage = {
-              partyId: narrator.id,
-              content: summaryResponse.response,
-              messageType: 'summary',
-              round: roundNumber,
-              timestamp: summaryResponse.timestamp
-            };
+        return this.askNarratorForRoundSummary(
+          originalQuestion,
+          messagesWithExperts,
+          narrator,
+          roundNumber
+        );
+      }),
+      concatMap(messagesWithSummary => {
+        if (
+          this.hasConsensus(messagesWithSummary) ||
+          roundNumber >= MAX_ROUNDS
+        ) {
+          return of(messagesWithSummary);
+        }
 
-            const messagesWithSummary = [
-              ...messagesWithResponses,
-              summaryMessage
-            ];
-
-            // Check if consensus is reached
-            if (this.isConsensusReached(summaryMessage.content)) {
-              return of(messagesWithSummary);
-            }
-
-            // If not, get next round question from narrator
-            return this.apiService.askParty({
-              party: narrator,
-              question: `Based on the discussion, what is the key question to resolve disagreement? Keep it focused and specific.`,
-              messages: messagesWithSummary,
-              context: {
-                roundNumber
-              }
-            }).pipe(
-              concatMap(nextQuestionResponse => {
-                const nextQuestionMessage: DebateMessage = {
-                  partyId: narrator.id,
-                  content: nextQuestionResponse.response,
-                  messageType: 'question',
-                  round: roundNumber,
-                  timestamp: nextQuestionResponse.timestamp
-                };
-
-                const messagesWithNextQuestion = [
-                  ...messagesWithSummary,
-                  nextQuestionMessage
-                ];
-
-                // Recurse for next round
-                return this.performDebateRounds(
-                  nextQuestionMessage.content,
-                  messagesWithNextQuestion,
-                  this.partyService.getExperts(),
-                  narrator,
-                  roundNumber + 1
-                );
-              })
-            );
-          })
+        return this.performRound(
+          originalQuestion,
+          messagesWithSummary,
+          experts,
+          narrator,
+          roundNumber + 1
         );
       })
     );
   }
 
+  private askNarratorForRoundSummary(
+    question: string,
+    messages: DebateMessage[],
+    narrator: DebateParty,
+    roundNumber: number
+  ): Observable<DebateMessage[]> {
+    return this.apiService.askParty({
+      party: narrator,
+      question: `
+Summarise round ${roundNumber}.
+
+Original question:
+${question}
+
+Return:
+1. Points of agreement
+2. Points of disagreement
+3. Weak assumptions
+4. Whether consensus exists
+5. If no consensus, what the next round must resolve
+
+End with one of these exact lines:
+CONSENSUS: YES
+CONSENSUS: NO
+      `.trim(),
+      messages,
+      context: {
+        roundNumber,
+        previousSummary: this.extractPreviousSummary(messages)
+      }
+    }).pipe(
+      map(response => [
+        ...messages,
+        this.toMessage(response, roundNumber, 'summary')
+      ])
+    );
+  }
+
+  private askNarratorForFinalAnswer(
+    question: string,
+    messages: DebateMessage[],
+    narrator: DebateParty
+  ): Observable<DebateMessage[]> {
+    return this.apiService.askParty({
+      party: narrator,
+      question: `
+Produce the final collective answer.
+
+Original question:
+${question}
+
+Use the debate transcript.
+Do not pretend there was agreement if there was not.
+Clearly state:
+1. Final answer
+2. Why the panel reached it
+3. Remaining caveats
+4. Practical recommendation
+      `.trim(),
+      messages,
+      context: {
+        roundNumber: MAX_ROUNDS,
+        previousSummary: this.extractPreviousSummary(messages)
+      }
+    }).pipe(
+      map(response => [
+        ...messages,
+        this.toMessage(response, MAX_ROUNDS + 1, 'final')
+      ])
+    );
+  }
+
+  private buildExpertPrompt(question: string, roundNumber: number): string {
+    if (roundNumber === 1) {
+      return `
+Answer the user's question from your assigned expert perspective.
+
+User question:
+${question}
+
+Be concise, but give enough reasoning to support your position.
+      `.trim();
+    }
+
+    return `
+Review the previous debate and revise your position if needed.
+
+Original question:
+${question}
+
+Focus only on unresolved disagreements.
+State whether you agree with the emerging consensus or still object.
+      `.trim();
+  }
+
   private toMessage(
     response: DebateApiResponse,
     round: number,
-    messageType: 'answer' | 'summary' | 'question' | 'clarification' = 'answer'
+    messageType: DebateMessage['messageType']
   ): DebateMessage {
     return {
       partyId: response.partyId,
       content: response.response,
       round,
       messageType,
-      timestamp: response.timestamp
+      timestamp: new Date(response.timestamp)
     };
   }
 
-  private isConsensusReached(summaryContent: string): boolean {
-    // Simple heuristic: check for keywords indicating consensus
-    const consensusKeywords = [
-      'unanimous',
-      'all agree',
-      'complete agreement',
-      'consensus',
-      'agreed',
-      'all three'
-    ];
-
-    const lowerContent = summaryContent.toLowerCase();
-    return consensusKeywords.some(keyword => lowerContent.includes(keyword));
+  private extractPreviousSummary(messages: DebateMessage[]): string | undefined {
+    return [...messages]
+      .reverse()
+      .find(message => message.messageType === 'summary')?.content;
   }
 
-  private extractPreviousSummary(messages: DebateMessage[]): string | undefined {
+  private hasConsensus(messages: DebateMessage[]): boolean {
     const lastSummary = [...messages]
       .reverse()
-      .find(m => m.messageType === 'summary');
+      .find(message => message.messageType === 'summary');
 
-    return lastSummary?.content;
+    return lastSummary?.content.includes('CONSENSUS: YES') ?? false;
   }
 
-  private extractFinalConsensus(messages: DebateMessage[]): string {
-    // Get the last summary or answer as the final consensus
-    const lastMessage = [...messages].reverse().find(
-      m => m.messageType === 'summary' || m.messageType === 'answer'
-    );
-
-    return lastMessage?.content || 'Debate complete with multiple perspectives.';
+  private extractFinalAnswer(messages: DebateMessage[]): string {
+    return [...messages]
+      .reverse()
+      .find(message => message.messageType === 'final')?.content
+      ?? 'No final answer was generated.';
   }
 }
