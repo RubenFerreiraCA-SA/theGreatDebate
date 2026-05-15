@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { DebateOrchestrationService } from './debate-orchestration.service';
 
 export interface DebateResponse {
   question: string;
@@ -13,20 +14,22 @@ export interface DebateResponse {
 })
 export class DebateService {
 
-  constructor() { }
+  constructor(
+    private readonly orchestrationService: DebateOrchestrationService
+  ) { }
 
   /**
-   * Submits a question to the API and returns the response
+   * Submits a question to the multi-round debate orchestration
    * @param question The question to pose
    * @returns Observable of the debate response
    */
   askQuestion(question: string): Observable<DebateResponse> {
-    // TODO: Replace with actual API call
-    const mockResponse: DebateResponse = {
-      question: question,
-      response: 'API response will be implemented here',
-      timestamp: new Date()
-    };
-    return of(mockResponse).pipe(delay(500));
+    return this.orchestrationService.askQuestion(question).pipe(
+      map(orchestrationResponse => ({
+        question: orchestrationResponse.question,
+        response: orchestrationResponse.finalAnswer || orchestrationResponse.messages.at(-1)?.content || 'No response generated',
+        timestamp: orchestrationResponse.timestamp
+      }))
+    );
   }
 }
