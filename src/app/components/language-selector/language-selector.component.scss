@@ -1,0 +1,23 @@
+.language-selector {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.language-selector span {
+  opacity: 0.75;
+}
+
+.language-selector select {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.45rem 0.8rem;
+}
+
+.language-selector option {
+  color: #111827;
+}

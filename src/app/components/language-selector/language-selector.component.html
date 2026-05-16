@@ -1,0 +1,12 @@
+<label class="language-selector">
+  <span>{{ 'language.label' | t }}</span>
+  <select
+    [ngModel]="currentLanguage()"
+    (ngModelChange)="setLanguage($event)"
+    [attr.aria-label]="'language.label' | t"
+  >
+    <option *ngFor="let option of languageOptions" [ngValue]="option.code">
+      {{ option.label | t }}
+    </option>
+  </select>
+</label>
