@@ -7,10 +7,7 @@ import {
   ReactiveFormsModule,
   Validators
 } from '@angular/forms';
-import { User } from '@angular/fire/auth';
 import { firstValueFrom, Subscription } from 'rxjs';
-
-import { AuthPanelComponent } from '../auth-panel/auth-panel.component';
 
 import {
   BanterLevel,
@@ -24,6 +21,9 @@ import {
 import { DebateResponse } from '../../models/debate-response';
 import { DebateService } from '../../services/debate.service';
 import { AuthService } from '../../services/auth.service';
+import { TranslationService } from '../../services/i18n/translation.service';
+import { AuthPanelComponent } from '../auth-panel/auth-panel.component';
+import { TranslatePipe } from "../../services/i18n/translate.pipe";
 
 interface ChatMessage {
   role: 'assistant' | 'narrator';
@@ -46,10 +46,11 @@ interface PendingDebate {
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-    AuthPanelComponent
-  ],
+    AuthPanelComponent,
+    TranslatePipe
+],
   templateUrl: './question-response.component.html',
-  styleUrl: './question-response.component.scss'
+  styleUrls: ['./question-response.component.scss']
 })
 export class QuestionResponseComponent implements OnInit, OnDestroy {
   private readonly freeTrialStorageKey = 'great_debate_free_trial_used';
@@ -69,50 +70,51 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
   private renderedMessageCount = 0;
   private authSubscription?: Subscription;
 
-  readonly debateStyles: Array<{ value: DebateStyle; label: string }> = [
-    { value: 'couch', label: '🍃 Potheads on a couch' },
-    { value: 'pub', label: '🍺 Pub debate' },
-    { value: 'dinner', label: '🍽️ Dinner party' },
-    { value: 'podcast', label: '🎙️ Podcast panel' },
-    { value: 'boardroom', label: '💼 Boardroom' },
-    { value: 'conference', label: '🎓 Conference debate' }
+  readonly debateStyles: Array<{ value: DebateStyle; labelKey: string }> = [
+    { value: 'couch', labelKey: 'debateStyle.couch' },
+    { value: 'pub', labelKey: 'debateStyle.pub' },
+    { value: 'dinner', labelKey: 'debateStyle.dinner' },
+    { value: 'podcast', labelKey: 'debateStyle.podcast' },
+    { value: 'boardroom', labelKey: 'debateStyle.boardroom' },
+    { value: 'conference', labelKey: 'debateStyle.conference' }
   ];
 
-  readonly narratorStyles: Array<{ value: NarratorStyle; label: string }> = [
-    { value: 'chaos-host', label: '🔥 Chaos host' },
-    { value: 'sharp-judge', label: '⚖️ Sharp judge' },
-    { value: 'comedian', label: '😂 Comedian' },
-    { value: 'professor', label: '🎓 Professor' },
-    { value: 'sports-commentator', label: '🏁 Sports commentator' }
+  readonly narratorStyles: Array<{ value: NarratorStyle; labelKey: string }> = [
+    { value: 'chaos-host', labelKey: 'narratorStyle.chaosHost' },
+    { value: 'sharp-judge', labelKey: 'narratorStyle.sharpJudge' },
+    { value: 'comedian', labelKey: 'narratorStyle.comedian' },
+    { value: 'professor', labelKey: 'narratorStyle.professor' },
+    { value: 'sports-commentator', labelKey: 'narratorStyle.sportsCommentator' }
   ];
 
-  readonly banterLevels: Array<{ value: BanterLevel; label: string }> = [
-    { value: 'none', label: 'No banter' },
-    { value: 'light', label: 'Light teasing' },
-    { value: 'spicy', label: 'Spicy roasting' }
+  readonly banterLevels: Array<{ value: BanterLevel; labelKey: string }> = [
+    { value: 'none', labelKey: 'banter.none' },
+    { value: 'light', labelKey: 'banter.light' },
+    { value: 'spicy', labelKey: 'banter.spicy' }
   ];
 
-  readonly humourLevels: Array<{ value: HumourLevel; label: string }> = [
-    { value: 'dry', label: 'Dry' },
-    { value: 'balanced', label: 'Balanced' },
-    { value: 'unhinged', label: 'Unhinged' }
+  readonly humourLevels: Array<{ value: HumourLevel; labelKey: string }> = [
+    { value: 'dry', labelKey: 'humour.dry' },
+    { value: 'balanced', labelKey: 'humour.balanced' },
+    { value: 'unhinged', labelKey: 'humour.unhinged' }
   ];
 
-  readonly personalityOptions: Array<{ value: ExpertPersonality; label: string }> = [
-    { value: 'systems-thinker', label: '🧠 Systems thinker' },
-    { value: 'contrarian', label: '⚔️ Contrarian' },
-    { value: 'operator', label: '🛠️ Operator' },
-    { value: 'optimist', label: '🌞 Optimist' },
-    { value: 'skeptic', label: '🧐 Skeptic' },
-    { value: 'comedian', label: '😂 Comedian' },
-    { value: 'academic', label: '🎓 Academic' },
-    { value: 'wild-card', label: '🃏 Wildcard' }
+  readonly personalityOptions: Array<{ value: ExpertPersonality; labelKey: string }> = [
+    { value: 'systems-thinker', labelKey: 'personality.systemsThinker' },
+    { value: 'contrarian', labelKey: 'personality.contrarian' },
+    { value: 'operator', labelKey: 'personality.operator' },
+    { value: 'optimist', labelKey: 'personality.optimist' },
+    { value: 'skeptic', labelKey: 'personality.skeptic' },
+    { value: 'comedian', labelKey: 'personality.comedian' },
+    { value: 'academic', labelKey: 'personality.academic' },
+    { value: 'wild-card', labelKey: 'personality.wildCard' }
   ];
 
   constructor(
     private readonly formBuilder: FormBuilder,
     private readonly debateService: DebateService,
-    private readonly authService: AuthService
+    private readonly authService: AuthService,
+    private readonly translationService: TranslationService
   ) {}
 
   ngOnInit(): void {
@@ -260,7 +262,7 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
         this.isLoading = !response.messages.some(message => message.messageType === 'final');
       },
       error: (error: unknown) => {
-        this.errorMessage = 'Backend request failed. Check the server terminal for details.';
+        this.errorMessage = this.translationService.translate('question.backendError');
         this.isLoading = false;
         console.error('Debate error:', error);
       }

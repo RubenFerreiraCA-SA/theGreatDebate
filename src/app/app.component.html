@@ -1,12 +1,23 @@
-<header class="app-header" *ngIf="user$ | async as user">
-  <div>
-    <strong>The Great Debate</strong>
-    <span>{{ getDisplayName(user) }}</span>
+<header class="app-header">
+  <div class="app-brand">
+    <div class="app-logo-mark">GD</div>
+
+    <div class="app-brand-text">
+      <strong>{{ 'app.name' | t }}</strong>
+      <span *ngIf="user$ | async as user">
+        {{ getDisplayName(user) }}
+      </span>
+    </div>
   </div>
 
-  <button type="button" (click)="signOut()">
-    Sign out
-  </button>
+  <div class="app-header-actions">
+    <app-language-selector></app-language-selector>
+
+    <button *ngIf="user$ | async" class="sign-out-button" type="button"
+      (click)="signOut()">
+      {{ 'app.signOut' | t }}
+    </button>
+  </div>
 </header>
 
 <main>

@@ -1,138 +1,134 @@
 <div class="debate-container">
   <section class="hero">
-    <h1>The Great Debate</h1>
-    <p>Build your panel, choose the vibe, and let them argue it out.</p>
+    <h1>{{ 'hero.title' | t }}</h1>
+    <p>{{ 'hero.subtitle' | t }}</p>
   </section>
 
   <form [formGroup]="form" (ngSubmit)="submitQuestion()" class="panel">
     <div class="question-row">
-      <input class="question-input" type="text" formControlName="question"
-        placeholder="Ask something worth arguing about..."
-        [disabled]="isLoading" />
+      <input
+        class="question-input"
+        type="text"
+        formControlName="question"
+        [placeholder]="'question.placeholder' | t"
+        [disabled]="isLoading"
+      />
 
-      <button class="primary-btn" type="submit"
-        [disabled]="form.invalid || isLoading">
-        {{ isLoading ? 'Debating...' : 'Start debate' }}
+      <button class="primary-btn" type="submit" [disabled]="form.invalid || isLoading">
+        {{ isLoading ? ('question.debating' | t) : ('question.startDebate' | t) }}
       </button>
 
       <button class="secondary-btn" type="button" (click)="toggleSettings()">
-        {{ showSettings ? 'Hide chaos' : 'Show chaos' }}
+        {{ showSettings ? ('question.hideChaos' | t) : ('question.showChaos' | t) }}
       </button>
 
       <button class="ghost-btn" type="button" (click)="clearHistory()">
-        Clear
+        {{ 'question.clear' | t }}
       </button>
     </div>
 
-    <div class="error-message"
-      *ngIf="questionControl?.touched && questionControl?.invalid">
-      Ask the panel something first.
+    <div class="error-message" *ngIf="questionControl?.touched && questionControl?.invalid">
+      {{ 'question.validationRequired' | t }}
     </div>
 
     <section class="settings-panel" *ngIf="showSettings">
       <div class="settings-header">
-        <h2>Debate settings</h2>
-        <p>Control the number of debaters, tone, humour, banter, narrator and
-          personalities.</p>
+        <h2>{{ 'settings.title' | t }}</h2>
+        <p>{{ 'settings.subtitle' | t }}</p>
       </div>
 
       <div class="setting-grid">
         <label>
-          Debate type
+          {{ 'settings.debateType' | t }}
           <select formControlName="debateMode">
-            <option value="standard-debate">🎙️ Standard debate</option>
-            <option value="direct-argument">⚔️ Direct argument</option>
-            <option value="royal-rumble">👑 Royal Rumble</option>
+            <option value="standard-debate">{{ 'debateMode.standard' | t }}</option>
+            <option value="direct-argument">{{ 'debateMode.direct' | t }}</option>
+            <option value="royal-rumble">{{ 'debateMode.royalRumble' | t }}</option>
           </select>
         </label>
 
         <label>
-          Debaters
+          {{ 'settings.debaters' | t }}
           <select formControlName="debaterCount">
-            <option [ngValue]="1">1 debater</option>
-            <option [ngValue]="2">2 debaters</option>
-            <option [ngValue]="3">3 debaters</option>
-            <option [ngValue]="4">4 debaters</option>
-            <option [ngValue]="5">5 debaters</option>
+            <option [ngValue]="1">{{ 'debaterCount.1' | t }}</option>
+            <option [ngValue]="2">{{ 'debaterCount.2' | t }}</option>
+            <option [ngValue]="3">{{ 'debaterCount.3' | t }}</option>
+            <option [ngValue]="4">{{ 'debaterCount.4' | t }}</option>
+            <option [ngValue]="5">{{ 'debaterCount.5' | t }}</option>
           </select>
         </label>
 
         <label>
-          Rounds
+          {{ 'settings.rounds' | t }}
           <select formControlName="maxRounds">
-            <option [ngValue]="1">1 round</option>
-            <option [ngValue]="2">2 rounds</option>
-            <option [ngValue]="3">3 rounds</option>
+            <option [ngValue]="1">{{ 'roundCount.1' | t }}</option>
+            <option [ngValue]="2">{{ 'roundCount.2' | t }}</option>
+            <option [ngValue]="3">{{ 'roundCount.3' | t }}</option>
           </select>
         </label>
 
         <label>
-          Debate vibe
+          {{ 'settings.debateVibe' | t }}
           <select formControlName="debateStyle">
-            <option *ngFor="let option of debateStyles"
-              [ngValue]="option.value">
-              {{ option.label }}
+            <option *ngFor="let option of debateStyles" [ngValue]="option.value">
+              {{ option.labelKey | t }}
             </option>
           </select>
         </label>
 
         <label>
-          Narrator style
+          {{ 'settings.narratorStyle' | t }}
           <select formControlName="narratorStyle">
-            <option *ngFor="let option of narratorStyles"
-              [ngValue]="option.value">
-              {{ option.label }}
+            <option *ngFor="let option of narratorStyles" [ngValue]="option.value">
+              {{ option.labelKey | t }}
             </option>
           </select>
         </label>
 
         <label>
-          Banter level
+          {{ 'settings.banterLevel' | t }}
           <select formControlName="banterLevel">
-            <option *ngFor="let option of banterLevels"
-              [ngValue]="option.value">
-              {{ option.label }}
+            <option *ngFor="let option of banterLevels" [ngValue]="option.value">
+              {{ option.labelKey | t }}
             </option>
           </select>
         </label>
 
         <label>
-          Humour
+          {{ 'settings.humour' | t }}
           <select formControlName="humourLevel">
-            <option *ngFor="let option of humourLevels"
-              [ngValue]="option.value">
-              {{ option.label }}
+            <option *ngFor="let option of humourLevels" [ngValue]="option.value">
+              {{ option.labelKey | t }}
             </option>
           </select>
         </label>
 
         <label>
-          Max paragraphs
+          {{ 'settings.maxParagraphs' | t }}
           <select formControlName="responseParagraphs">
-            <option [ngValue]="1">1 paragraph</option>
-            <option [ngValue]="2">2 paragraphs</option>
-            <option [ngValue]="3">3 paragraphs</option>
-            <option [ngValue]="4">4 paragraphs</option>
-            <option [ngValue]="5">5 paragraphs</option>
+            <option [ngValue]="1">{{ 'paragraphCount.1' | t }}</option>
+            <option [ngValue]="2">{{ 'paragraphCount.2' | t }}</option>
+            <option [ngValue]="3">{{ 'paragraphCount.3' | t }}</option>
+            <option [ngValue]="4">{{ 'paragraphCount.4' | t }}</option>
+            <option [ngValue]="5">{{ 'paragraphCount.5' | t }}</option>
           </select>
         </label>
 
         <label class="checkbox-label">
           <input type="checkbox" formControlName="endOnConsensus" />
-          End early on consensus
+          {{ 'settings.endEarlyOnConsensus' | t }}
         </label>
       </div>
 
       <div class="personality-panel">
-        <h3>Debater personalities</h3>
+        <h3>{{ 'settings.personalities' | t }}</h3>
 
         <div class="personality-grid">
           <label *ngFor="let index of getVisiblePersonalityIndexes()">
-            Debater {{ index }}
+            {{ 'settings.debaterLabel' | t: { index } }}
             <select [formControlName]="'personality' + index">
-              <option *ngFor="let option of personalityOptions"
-                [ngValue]="option.value">
-                {{ option.label }}
+              <option *ngFor="let option of personalityOptions" [ngValue]="option.value">
+                {{ option.labelKey | t }}
               </option>
             </select>
           </label>
@@ -142,20 +138,21 @@
   </form>
 
   <section class="active-question" *ngIf="activeQuestion">
-    <span>Current question</span>
+    <span>{{ 'question.currentQuestion' | t }}</span>
     <p>{{ activeQuestion }}</p>
   </section>
 
-  <section class="conversation-section"
-    *ngIf="messages.length > 0 || isLoading">
+  <section class="conversation-section" *ngIf="messages.length > 0 || isLoading">
     <div class="conversation-list">
-      <article class="message" *ngFor="let message of messages"
+      <article
+        class="message"
+        *ngFor="let message of messages"
         [ngClass]="'message-' + message.role"
-        [attr.data-party]="message.partyId">
+        [attr.data-party]="message.partyId"
+      >
         <div class="speaker-label">
           <div class="speaker-name">{{ message.displayName }}</div>
-          <div class="speaker-model" *ngIf="message.modelInfo">{{
-            message.modelInfo }}</div>
+          <div class="speaker-model" *ngIf="message.modelInfo">{{ message.modelInfo }}</div>
         </div>
 
         <div class="bubble">
@@ -165,7 +162,7 @@
 
       <article class="message message-assistant" *ngIf="isLoading">
         <div class="speaker-label">
-          <div class="speaker-name">Thinking...</div>
+          <div class="speaker-name">{{ 'question.thinking' | t }}</div>
         </div>
 
         <div class="bubble loading-bubble">
@@ -178,45 +175,43 @@
   </section>
 
   <section class="support-card" *ngIf="messages.length > 0 && !isLoading">
-  <div>
-    <h3>Enjoyed the debate?</h3>
-    <p>
-      Running multiple AI debaters costs real money. If this made you think,
-      laugh, or argue with your screen, help keep the AIs arguing.
-    </p>
-  </div>
+    <div>
+      <h3>{{ 'support.title' | t }}</h3>
+      <p>{{ 'support.body' | t }}</p>
+    </div>
 
-  <a
-    href="https://ko-fi.com/thegreatdebate"
-    target="_blank"
-    rel="noopener noreferrer"
-    class="support-card-button"
-  >
-    Support AI Debate ☕
-  </a>
-</section>
+    <a
+      href="https://ko-fi.com/thegreatdebate"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="support-card-button"
+    >
+      {{ 'support.button' | t }}
+    </a>
+  </section>
 
   <div class="error-alert" *ngIf="errorMessage">
     {{ errorMessage }}
   </div>
 
   <section class="empty-state" *ngIf="messages.length === 0 && !isLoading">
-    <p>Pick the chaos settings, ask a question, and let the panel cook.</p>
+    <p>{{ 'question.emptyState' | t }}</p>
   </section>
 
   <div class="auth-wall-backdrop" *ngIf="showAuthWall">
     <div class="auth-wall">
-      <button type="button" class="auth-wall-close" (click)="closeAuthWall()">
+      <button
+        type="button"
+        class="auth-wall-close"
+        (click)="closeAuthWall()"
+        [attr.aria-label]="'authWall.close' | t"
+      >
         ×
       </button>
 
       <div class="auth-wall-copy">
-        <h2>That first debate was on the house 🍿</h2>
-        <p>
-          Sign in to keep the chaos going. Your question and debate settings are
-          saved —
-          once you log in, the debate will start automatically.
-        </p>
+        <h2>{{ 'authWall.title' | t }}</h2>
+        <p>{{ 'authWall.body' | t }}</p>
       </div>
 
       <app-auth-panel></app-auth-panel>

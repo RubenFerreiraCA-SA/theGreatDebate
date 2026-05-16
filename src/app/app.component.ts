@@ -2,8 +2,11 @@ import { AsyncPipe, CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { User } from '@angular/fire/auth';
 
+import { LanguageSelectorComponent } from './components/language-selector/language-selector.component';
 import { QuestionResponseComponent } from './components/question-response/question-response.component';
 import { AuthService } from './services/auth.service';
+import { TranslatePipe } from './services/i18n/translate.pipe';
+import { TranslationService } from './services/i18n/translation.service';
 
 @Component({
   selector: 'app-root',
@@ -11,7 +14,9 @@ import { AuthService } from './services/auth.service';
   imports: [
     CommonModule,
     AsyncPipe,
-    QuestionResponseComponent
+    LanguageSelectorComponent,
+    QuestionResponseComponent,
+    TranslatePipe
   ],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
@@ -20,6 +25,7 @@ export class AppComponent {
   title = 'the-great-debate';
 
   private readonly authService = inject(AuthService);
+  private readonly translationService = inject(TranslationService);
 
   readonly user$ = this.authService.user$;
 
@@ -28,6 +34,8 @@ export class AppComponent {
   }
 
   getDisplayName(user: User): string {
-    return user.displayName || user.email || 'Signed-in user';
+    return user.displayName
+      || user.email
+      || this.translationService.translate('app.signedInUserFallback');
   }
 }

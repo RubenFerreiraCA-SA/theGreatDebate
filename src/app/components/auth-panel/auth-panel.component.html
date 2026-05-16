@@ -1,8 +1,8 @@
 <section class="auth-shell">
   <div class="auth-card">
     <div class="auth-header">
-      <h1>The Great Debate</h1>
-      <p>Sign in to start a debate.</p>
+      <h1>{{ 'auth.title' | t }}</h1>
+      <p>{{ 'auth.subtitle' | t }}</p>
     </div>
 
     <button
@@ -31,56 +31,52 @@
           />
         </svg>
       </span>
-      <span>Continue with Google</span>
+      <span>{{ 'auth.continueWithGoogle' | t }}</span>
     </button>
 
     <div class="divider">
-      <span>or</span>
+      <span>{{ 'auth.or' | t }}</span>
     </div>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form">
       <label>
-        Email
+        {{ 'auth.email' | t }}
         <input
           type="email"
           formControlName="email"
-          placeholder="you@example.com"
+          [placeholder]="'auth.emailPlaceholder' | t"
         />
       </label>
 
       <div class="field-error" *ngIf="emailControl?.touched && emailControl?.invalid">
-        Enter a valid email.
+        {{ 'auth.emailInvalid' | t }}
       </div>
 
       <label>
-        Password
+        {{ 'auth.password' | t }}
         <input
           type="password"
           formControlName="password"
-          placeholder="At least 6 characters"
+          [placeholder]="'auth.passwordPlaceholder' | t"
         />
       </label>
 
       <div class="field-error" *ngIf="passwordControl?.touched && passwordControl?.invalid">
-        Password must be at least 6 characters.
+        {{ 'auth.passwordInvalid' | t }}
       </div>
 
-      <button
-        type="submit"
-        class="primary-btn"
-        [disabled]="isLoading"
-      >
-        {{ isLoading ? 'Working...' : isSignUpMode ? 'Create account' : 'Sign in' }}
+      <button type="submit" class="primary-btn" [disabled]="isLoading">
+        {{ isLoading ? ('auth.working' | t) : isSignUpMode ? ('auth.createAccount' | t) : ('auth.signIn' | t) }}
       </button>
     </form>
 
     <div class="auth-actions">
       <button type="button" (click)="toggleMode()">
-        {{ isSignUpMode ? 'Already have an account? Sign in' : 'Need an account? Sign up' }}
+        {{ isSignUpMode ? ('auth.alreadyHaveAccount' | t) : ('auth.needAccount' | t) }}
       </button>
 
       <button type="button" (click)="resetPassword()">
-        Reset password
+        {{ 'auth.resetPassword' | t }}
       </button>
     </div>
 
