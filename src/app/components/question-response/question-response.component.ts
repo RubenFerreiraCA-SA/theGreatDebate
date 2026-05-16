@@ -9,7 +9,9 @@ import {
 } from '@angular/forms';
 import {
   debounceTime,
+  distinctUntilChanged,
   firstValueFrom,
+  map,
   Subscription
 } from 'rxjs';
 
@@ -137,11 +139,17 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
     );
 
     this.settingsSubscription = this.form.valueChanges
-      .pipe(debounceTime(800))
-      .subscribe(() => {
-        this.analyticsService.trackSettingsChanged(
-          this.buildSettings()
-        );
+      .pipe(
+        debounceTime(800),
+        map(() => this.buildSettings()),
+        map(settings => ({
+          settings,
+          fingerprint: JSON.stringify(settings)
+        })),
+        distinctUntilChanged((previous, current) => previous.fingerprint === current.fingerprint)
+      )
+      .subscribe(({ settings }) => {
+        this.analyticsService.trackSettingsChanged(settings);
       });
 
     this.authSubscription = this.authService.user$.subscribe(user => {

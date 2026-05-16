@@ -11,7 +11,8 @@
         type="text"
         formControlName="question"
         [placeholder]="'question.placeholder' | t"
-        [disabled]="isLoading"
+        (focus)="onQuestionFocus()"
+        (input)="onQuestionInput()"
       />
 
       <button class="primary-btn" type="submit" [disabled]="form.invalid || isLoading">
@@ -185,6 +186,7 @@
       target="_blank"
       rel="noopener noreferrer"
       class="support-card-button"
+      (click)="analyticsService.trackSupportClicked()"
     >
       {{ 'support.button' | t }}
     </a>
