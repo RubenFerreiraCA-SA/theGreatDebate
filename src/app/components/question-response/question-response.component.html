@@ -22,18 +22,6 @@
       <button class="ghost-btn" type="button" (click)="clearHistory()">
         Clear
       </button>
-      <div class="support-ai-container">
-  Enjoying the debates?
-  
-  <a
-    href="https://ko-fi.com/thegreatdebate"
-    target="_blank"
-    rel="noopener noreferrer"
-    class="support-ai-link"
-  >
-    Support AI Debate ☕
-  </a>
-</div>
     </div>
 
     <div class="error-message"
@@ -188,6 +176,25 @@
       </article>
     </div>
   </section>
+
+  <section class="support-card" *ngIf="messages.length > 0 && !isLoading">
+  <div>
+    <h3>Enjoyed the debate?</h3>
+    <p>
+      Running multiple AI debaters costs real money. If this made you think,
+      laugh, or argue with your screen, help keep the AIs arguing.
+    </p>
+  </div>
+
+  <a
+    href="https://ko-fi.com/thegreatdebate"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="support-card-button"
+  >
+    Support AI Debate ☕
+  </a>
+</section>
 
   <div class="error-alert" *ngIf="errorMessage">
     {{ errorMessage }}
