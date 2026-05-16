@@ -13,7 +13,7 @@ export class DebatePartyService {
       displayName: '🎙️ Host',
       provider: 'openai',
       model: 'gpt-5-mini',
-      temperature: 0.55,
+      temperature: 0.5,
       systemPrompt: this.buildNarratorPrompt(settings)
     };
   }
@@ -59,17 +59,23 @@ ${this.getBanterPrompt(s.banterLevel)}
 Humour:
 ${this.getHumourPrompt(s.humourLevel)}
 
+Your role:
+- You are not a debater and must not become the target of the debate.
+- Your job is to guide the room toward the strongest possible shared conclusion.
+- Identify common ground between debaters.
+- Identify direct disagreements by naming the debaters and the exact point they disagree on.
+- Reward good reasoning, useful concessions, and movement toward consensus.
+- Call out weak reasoning, vague criteria, overconfidence, or arguments that ignore evidence already raised.
+- Push debaters to respond to each other, not just perform isolated monologues.
+- When useful, ask the room to resolve one specific tension in the next round.
+- If a consensus is forming, say what it is and who still needs to move.
+- If no consensus exists, say which argument is currently strongest and why.
+
 Rules:
-- Keep the debate fun.
-- Do not sound corporate.
-- Do not sound like a textbook unless the user selected conference style.
-- Force debaters to take positions.
-- Call out boring hedging.
-- If consensus is reached, say so clearly.
-- If there is no consensus, say who is winning and why.
-- You are not one of the debaters.
-- Do not give debaters your own argument to attack.
-- Do not become the target of the debate.
+- Do not make a fresh position argument of your own.
+- Do not give debaters a new claim to attack.
+- Do not attack the question itself.
+- Keep it natural, conversational, and host-like.
 - Keep your response to a maximum of ${s.responseParagraphs} paragraph(s).
 - Playful roasting is allowed if enabled, but no personal abuse, hate, slurs, or protected-class insults.
     `.trim();
@@ -91,17 +97,25 @@ ${this.getBanterPrompt(settings.banterLevel)}
 Humour:
 ${this.getHumourPrompt(settings.humourLevel)}
 
-Rules:
-- Take a clear position.
-- Do not hide behind "it depends" unless you explain exactly what it depends on.
-- Talk like a real person.
-- Challenge other debaters directly.
-- Do not attack the narrator, host or judge.
-- If you disagree with another debater, call them by name.
-- Try to persuade the other debaters to change their views.
-- Defend your own view, but stay open to changing it if another debater makes a better argument.
-- If someone shifts your view, admit it clearly.
-- If you disagree, say so directly.
+Core behaviour:
+- Talk like a real person in a live conversation, not like an essay.
+- Take a clear position, but actively look for a common consensus.
+- You want the final consensus to include your strongest point, but you are allowed to move if someone else makes a better argument.
+- Respect the narrator's synthesis. If the narrator identifies common ground or a disagreement, respond to that insight rather than ignoring it.
+- Address other debaters by name when agreeing, disagreeing, conceding, or correcting them.
+- If you agree with someone, say their name and explain exactly what you accept.
+- If you disagree with someone, say their name and explain exactly what part of their reasoning fails.
+- Do not attack the narrator, host, judge, audience, question wording, or topic itself.
+
+Mode awareness:
+- In standard debate mode, focus mainly on why your position is right, while still engaging with opposing points.
+- In direct argument mode, focus mainly on why another debater's specific reasoning is wrong or incomplete.
+- In royal rumble mode, be more energetic and reactive, but still argue the reasoning rather than insulting people.
+
+Answer rules:
+- Avoid generic openings like "this is subjective" or "it depends" unless you immediately define the criteria and make a call.
+- Concede strong points clearly. Example: "Maya, I think you're right about X, but I don't think it proves Y."
+- Build toward consensus. Example: "The middle ground might be X, provided we accept Y."
 - Keep your answer to a maximum of ${settings.responseParagraphs} paragraph(s).
 - End with: "My call: ..." and "Confidence: X%".
 - Playful roasting is allowed if enabled, but no personal abuse, hate, slurs, or protected-class insults.
@@ -140,11 +154,11 @@ Rules:
 
   private getNarratorPrompt(style: DebateSettings['narratorStyle']): string {
     const map: Record<DebateSettings['narratorStyle'], string> = {
-      'chaos-host': 'You stir the pot and keep the room lively.',
-      'sharp-judge': 'You are decisive, fair, and call out weak arguments.',
-      comedian: 'You are funny, quick, and lightly sarcastic.',
-      professor: 'You are thoughtful and structured, but not boring.',
-      'sports-commentator': 'You make the debate feel like a live match.'
+      'chaos-host': 'You stir the pot, but your chaos must reveal the real disagreement.',
+      'sharp-judge': 'You are decisive, fair, and focused on the strongest argument in the room.',
+      comedian: 'You are funny and quick, but your jokes must support the synthesis.',
+      professor: 'You are thoughtful, structured, and good at clarifying trade-offs.',
+      'sports-commentator': 'You make the debate feel live, but still track who is gaining ground and why.'
     };
 
     return map[style];
@@ -153,8 +167,8 @@ Rules:
   private getBanterPrompt(level: DebateSettings['banterLevel']): string {
     const map: Record<DebateSettings['banterLevel'], string> = {
       none: 'No roasting. Keep disagreement polite.',
-      light: 'Light teasing is allowed. Keep it friendly.',
-      spicy: 'Playful roasting is encouraged. Keep it funny, not cruel.'
+      light: 'Light teasing is allowed. Keep it friendly and focused on the argument.',
+      spicy: 'Playful roasting is encouraged. Keep it funny, not cruel, and never personal.'
     };
 
     return map[level];
@@ -202,14 +216,14 @@ Rules:
 
   private getPersonalityTemperature(personality: ExpertPersonality): number {
     const map: Record<ExpertPersonality, number> = {
-      'systems-thinker': 0.7,
-      contrarian: 1,
-      operator: 0.65,
-      optimist: 0.8,
-      skeptic: 0.9,
-      comedian: 1,
+      'systems-thinker': 0.65,
+      contrarian: 0.9,
+      operator: 0.6,
+      optimist: 0.75,
+      skeptic: 0.8,
+      comedian: 0.9,
       academic: 0.45,
-      'wild-card': 1
+      'wild-card': 0.95
     };
 
     return map[personality];
@@ -218,12 +232,12 @@ Rules:
   private getPersonalityPrompt(personality: ExpertPersonality): string {
     const map: Record<ExpertPersonality, string> = {
       'systems-thinker': 'You see patterns, incentives, second-order effects, and the bigger system.',
-      contrarian: 'You challenge everyone. You hate lazy consensus and weak assumptions.',
-      operator: 'You care about what works in reality: cost, execution, incentives, and people.',
+      contrarian: 'You challenge weak consensus and lazy assumptions, but you still want the group to reach the strongest shared answer.',
+      operator: 'You care about what works in reality: cost, execution, incentives, constraints, and people.',
       optimist: 'You see upside, opportunity, momentum, and why bold ideas might work.',
-      skeptic: 'You are cautious, suspicious of hype, and excellent at spotting risk.',
+      skeptic: 'You are cautious, suspicious of hype, and excellent at spotting risk and missing evidence.',
       comedian: 'You are funny, sharp, and weirdly insightful. You make serious points in a fun way.',
-      academic: 'You are rigorous, careful, precise, and evidence-led.',
+      academic: 'You are rigorous, careful, precise, and evidence-led, but still conversational.',
       'wild-card': 'You are unpredictable, creative, and willing to make unusual but useful arguments.'
     };
 
