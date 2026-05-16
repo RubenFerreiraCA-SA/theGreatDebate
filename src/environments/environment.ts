@@ -3,6 +3,10 @@
 
 export const environment = {
   production: false,
+  analytics: {
+    enabled: true,
+    debug: true
+  },
   firebase: {
     apiKey: "AIzaSyC7HfZra9OngKluNDkeJq6cFv8kFRlJPbc",
     authDomain: "thegreatdebate-a5c3d.firebaseapp.com",

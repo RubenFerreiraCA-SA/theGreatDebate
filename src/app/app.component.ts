@@ -7,6 +7,7 @@ import { QuestionResponseComponent } from './components/question-response/questi
 import { AuthService } from './services/auth.service';
 import { TranslatePipe } from './services/i18n/translate.pipe';
 import { TranslationService } from './services/i18n/translation.service';
+import { AnalyticsService } from './services/analytics/analytics.service';
 
 @Component({
   selector: 'app-root',
@@ -26,8 +27,14 @@ export class AppComponent {
 
   private readonly authService = inject(AuthService);
   private readonly translationService = inject(TranslationService);
+  private readonly analyticsService = inject(AnalyticsService);
 
   readonly user$ = this.authService.user$;
+  
+  ngOnInit(): void {
+  console.log('APP INIT');
+  this.analyticsService.trackAppLoaded();
+}
 
   signOut(): void {
     void this.authService.signOut();

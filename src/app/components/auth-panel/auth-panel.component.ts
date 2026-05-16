@@ -6,7 +6,9 @@ import {
   ReactiveFormsModule,
   Validators
 } from '@angular/forms';
+
 import { AuthService } from '../../services/auth.service';
+import { AnalyticsService } from '../../services/analytics/analytics.service';
 import { TranslatePipe } from '../../services/i18n/translate.pipe';
 import { TranslationService } from '../../services/i18n/translation.service';
 
@@ -29,6 +31,7 @@ export class AuthPanelComponent {
   constructor(
     private readonly formBuilder: FormBuilder,
     private readonly authService: AuthService,
+    private readonly analyticsService: AnalyticsService,
     private readonly translationService: TranslationService
   ) {
     this.form = this.formBuilder.group({
@@ -49,7 +52,10 @@ export class AuthPanelComponent {
       return;
     }
 
+    const mode = this.isSignUpMode ? 'signup' : 'login';
     const { email, password } = this.form.getRawValue();
+
+    this.analyticsService.trackAuthStarted(mode);
 
     this.isLoading = true;
     this.errorMessage = null;
@@ -62,8 +68,11 @@ export class AuthPanelComponent {
         await this.authService.signInWithEmail(email, password);
       }
 
+      this.analyticsService.trackAuthSuccess(mode);
       this.signedIn.emit();
     } catch (error) {
+      const code = this.getErrorCode(error);
+      this.analyticsService.trackAuthFailed(mode, code);
       this.errorMessage = this.getFriendlyError(error);
     } finally {
       this.isLoading = false;
@@ -71,14 +80,19 @@ export class AuthPanelComponent {
   }
 
   async signInWithGoogle(): Promise<void> {
+    this.analyticsService.trackAuthStarted('google');
+
     this.isLoading = true;
     this.errorMessage = null;
     this.successMessage = null;
 
     try {
       await this.authService.signInWithGoogle();
+      this.analyticsService.trackAuthSuccess('google');
       this.signedIn.emit();
     } catch (error) {
+      const code = this.getErrorCode(error);
+      this.analyticsService.trackAuthFailed('google', code);
       this.errorMessage = this.getFriendlyError(error);
     } finally {
       this.isLoading = false;
@@ -92,6 +106,8 @@ export class AuthPanelComponent {
       this.errorMessage = this.translationService.translate('auth.enterEmailFirst');
       return;
     }
+
+    this.analyticsService.trackPasswordResetRequested();
 
     this.isLoading = true;
     this.errorMessage = null;
@@ -115,10 +131,14 @@ export class AuthPanelComponent {
     return this.form.get('password');
   }
 
-  private getFriendlyError(error: unknown): string {
-    const code = typeof error === 'object' && error && 'code' in error
+  private getErrorCode(error: unknown): string {
+    return typeof error === 'object' && error && 'code' in error
       ? String((error as { code: unknown }).code)
-      : '';
+      : 'unknown';
+  }
+
+  private getFriendlyError(error: unknown): string {
+    const code = this.getErrorCode(error);
 
     const map: Record<string, string> = {
       'auth/email-already-in-use': 'auth.error.emailAlreadyInUse',

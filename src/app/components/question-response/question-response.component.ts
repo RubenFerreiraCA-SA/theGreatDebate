@@ -7,7 +7,11 @@ import {
   ReactiveFormsModule,
   Validators
 } from '@angular/forms';
-import { firstValueFrom, Subscription } from 'rxjs';
+import {
+  debounceTime,
+  firstValueFrom,
+  Subscription
+} from 'rxjs';
 
 import {
   BanterLevel,
@@ -21,9 +25,10 @@ import {
 import { DebateResponse } from '../../models/debate-response';
 import { DebateService } from '../../services/debate.service';
 import { AuthService } from '../../services/auth.service';
+import { AnalyticsService } from '../../services/analytics/analytics.service';
 import { TranslationService } from '../../services/i18n/translation.service';
 import { AuthPanelComponent } from '../auth-panel/auth-panel.component';
-import { TranslatePipe } from "../../services/i18n/translate.pipe";
+import { TranslatePipe } from '../../services/i18n/translate.pipe';
 
 interface ChatMessage {
   role: 'assistant' | 'narrator';
@@ -48,7 +53,7 @@ interface PendingDebate {
     ReactiveFormsModule,
     AuthPanelComponent,
     TranslatePipe
-],
+  ],
   templateUrl: './question-response.component.html',
   styleUrls: ['./question-response.component.scss']
 })
@@ -69,6 +74,12 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
 
   private renderedMessageCount = 0;
   private authSubscription?: Subscription;
+  private settingsSubscription?: Subscription;
+
+  private questionTypedTracked = false;
+  private authWallShownAt: number | null = null;
+  private debateStartedAt: number | null = null;
+  private firstResponseTracked = false;
 
   readonly debateStyles: Array<{ value: DebateStyle; labelKey: string }> = [
     { value: 'couch', labelKey: 'debateStyle.couch' },
@@ -114,11 +125,24 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
     private readonly formBuilder: FormBuilder,
     private readonly debateService: DebateService,
     private readonly authService: AuthService,
+    public readonly analyticsService: AnalyticsService,
     private readonly translationService: TranslationService
   ) {}
 
   ngOnInit(): void {
     this.initializeForm();
+
+    this.analyticsService.setPageTitle(
+      'The Great Debate | Start an AI Debate'
+    );
+
+    this.settingsSubscription = this.form.valueChanges
+      .pipe(debounceTime(800))
+      .subscribe(() => {
+        this.analyticsService.trackSettingsChanged(
+          this.buildSettings()
+        );
+      });
 
     this.authSubscription = this.authService.user$.subscribe(user => {
       if (user) {
@@ -129,6 +153,122 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.authSubscription?.unsubscribe();
+    this.settingsSubscription?.unsubscribe();
+  }
+
+  clearHistory(): void {
+    this.responses = [];
+    this.messages = [];
+    this.renderedMessageCount = 0;
+    this.activeQuestion = null;
+    this.errorMessage = null;
+    this.debateStartedAt = null;
+    this.firstResponseTracked = false;
+    this.questionTypedTracked = false;
+    this.form.patchValue({ question: '' });
+  }
+
+  toggleSettings(): void {
+    this.showSettings = !this.showSettings;
+
+    this.analyticsService.trackSettingsPanelToggled(
+      this.showSettings
+    );
+  }
+
+  closeAuthWall(): void {
+    const secondsOnWall = this.authWallShownAt
+      ? Math.round((Date.now() - this.authWallShownAt) / 1000)
+      : 0;
+
+    this.analyticsService.trackAuthWallClosed(
+      secondsOnWall
+    );
+
+    this.authWallShownAt = null;
+    this.showAuthWall = false;
+  }
+
+  getVisiblePersonalityIndexes(): number[] {
+    const count = Number(this.form.get('debaterCount')?.value ?? 3);
+
+    return Array.from(
+      { length: count },
+      (_, index) => index + 1
+    );
+  }
+
+  get questionControl() {
+    return this.form.get('question');
+  }
+
+  onQuestionFocus(): void {
+    this.analyticsService.trackQuestionStarted();
+  }
+
+  onQuestionInput(): void {
+    if (this.questionTypedTracked) {
+      return;
+    }
+
+    const question = this.form.get('question')?.value?.trim() ?? '';
+
+    if (question.length >= 20) {
+      this.questionTypedTracked = true;
+
+      this.analyticsService.trackQuestionTyped(question);
+    }
+  }
+
+  async submitQuestion(): Promise<void> {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    const question = this.form.get('question')?.value?.trim();
+
+    if (!question) {
+      return;
+    }
+
+    const settings = this.buildSettings();
+    const user = await firstValueFrom(this.authService.user$);
+    const authenticated = Boolean(user);
+
+    this.analyticsService.trackQuestionSubmitted(
+      question,
+      settings,
+      authenticated
+    );
+
+    if (!user && this.hasUsedFreeTrial()) {
+      this.savePendingDebate(question, settings);
+
+      this.authWallShownAt = Date.now();
+      this.showAuthWall = true;
+
+      this.analyticsService.setPageTitle(
+        'The Great Debate | Continue Your Debate'
+      );
+
+      this.analyticsService.trackAuthWallShown(
+        question,
+        settings
+      );
+
+      return;
+    }
+
+    if (!user) {
+      this.markFreeTrialAsUsed();
+    }
+
+    this.startDebate(
+      question,
+      settings,
+      authenticated
+    );
   }
 
   private initializeForm(): void {
@@ -156,78 +296,28 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
 
   private patchFormFromSettings(settings: DebateSettings): void {
     this.form.patchValue({
-    debateMode: settings.debateMode ?? 'standard-debate',
-    debaterCount: settings.debaterCount,
-    maxRounds: settings.maxRounds,
-    endOnConsensus: settings.endOnConsensus,
-    debateStyle: settings.debateStyle,
-    narratorStyle: settings.narratorStyle,
-    banterLevel: settings.banterLevel,
-    humourLevel: settings.humourLevel,
-    responseParagraphs: settings.responseParagraphs,
-    personality1: settings.expertPersonalities[0] ?? 'systems-thinker',
-    personality2: settings.expertPersonalities[1] ?? 'contrarian',
-    personality3: settings.expertPersonalities[2] ?? 'operator',
-    personality4: settings.expertPersonalities[3] ?? 'optimist',
-    personality5: settings.expertPersonalities[4] ?? 'wild-card'
+      debateMode: settings.debateMode ?? 'standard-debate',
+      debaterCount: settings.debaterCount,
+      maxRounds: settings.maxRounds,
+      endOnConsensus: settings.endOnConsensus,
+      debateStyle: settings.debateStyle,
+      narratorStyle: settings.narratorStyle,
+      banterLevel: settings.banterLevel,
+      humourLevel: settings.humourLevel,
+      responseParagraphs: settings.responseParagraphs,
+      personality1: settings.expertPersonalities[0] ?? 'systems-thinker',
+      personality2: settings.expertPersonalities[1] ?? 'contrarian',
+      personality3: settings.expertPersonalities[2] ?? 'operator',
+      personality4: settings.expertPersonalities[3] ?? 'optimist',
+      personality5: settings.expertPersonalities[4] ?? 'wild-card'
     });
   }
 
-  async submitQuestion(): Promise<void> {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const question = this.form.get('question')?.value?.trim();
-
-    if (!question) {
-      return;
-    }
-
-    const settings = this.buildSettings();
-    const user = await firstValueFrom(this.authService.user$);
-
-    if (!user && this.hasUsedFreeTrial()) {
-      this.savePendingDebate(question, settings);
-      this.showAuthWall = true;
-      return;
-    }
-
-    if (!user) {
-      this.markFreeTrialAsUsed();
-    }
-
-    this.startDebate(question, settings);
-  }
-
-  clearHistory(): void {
-    this.responses = [];
-    this.messages = [];
-    this.renderedMessageCount = 0;
-    this.activeQuestion = null;
-    this.errorMessage = null;
-    this.form.patchValue({ question: '' });
-  }
-
-  toggleSettings(): void {
-    this.showSettings = !this.showSettings;
-  }
-
-  closeAuthWall(): void {
-    this.showAuthWall = false;
-  }
-
-  getVisiblePersonalityIndexes(): number[] {
-    const count = Number(this.form.get('debaterCount')?.value ?? 3);
-    return Array.from({ length: count }, (_, index) => index + 1);
-  }
-
-  get questionControl() {
-    return this.form.get('question');
-  }
-
-  private startDebate(question: string, settings: DebateSettings): void {
+  private startDebate(
+    question: string,
+    settings: DebateSettings,
+    authenticated = true
+  ): void {
     this.isLoading = true;
     this.errorMessage = null;
     this.activeQuestion = question;
@@ -235,17 +325,42 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
     this.messages = [];
     this.showAuthWall = false;
 
+    this.debateStartedAt = Date.now();
+    this.firstResponseTracked = false;
+
+    this.analyticsService.setPageTitle(
+      `The Great Debate | ${question.slice(0, 60)}`
+    );
+
+    this.analyticsService.trackDebateStarted(
+      question,
+      settings,
+      authenticated
+    );
+
     this.form.patchValue({ question: '' });
+    this.questionTypedTracked = false;
 
     this.debateService.askQuestion(question, settings).subscribe({
       next: (response: DebateResponse) => {
         this.responses[0] = response;
 
-        const newMessages = response.messages.slice(this.renderedMessageCount);
+        const newMessages = response.messages.slice(
+          this.renderedMessageCount
+        );
 
         newMessages.forEach(message => {
           if (message.partyId === 'user') {
             return;
+          }
+
+          if (!this.firstResponseTracked && this.debateStartedAt) {
+            this.firstResponseTracked = true;
+
+            this.analyticsService.trackDebateFirstResponse(
+              Date.now() - this.debateStartedAt,
+              settings
+            );
           }
 
           this.messages.push({
@@ -259,11 +374,39 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
         });
 
         this.renderedMessageCount = response.messages.length;
-        this.isLoading = !response.messages.some(message => message.messageType === 'final');
+
+        const isComplete = response.messages.some(
+          message => message.messageType === 'final'
+        );
+
+        this.isLoading = !isComplete;
+
+        if (isComplete && this.debateStartedAt) {
+          this.analyticsService.setPageTitle(
+            'The Great Debate | Debate Complete'
+          );
+
+          this.analyticsService.trackDebateCompleted(
+            Date.now() - this.debateStartedAt,
+            response.messages.length,
+            settings
+          );
+
+          this.debateStartedAt = null;
+        }
       },
       error: (error: unknown) => {
-        this.errorMessage = this.translationService.translate('question.backendError');
+        this.errorMessage = this.translationService.translate(
+          'question.backendError'
+        );
+
         this.isLoading = false;
+
+        this.analyticsService.trackDebateFailed(
+          settings,
+          error instanceof Error ? error.message : 'unknown_error'
+        );
+
         console.error('Debate error:', error);
       }
     });
@@ -300,7 +443,10 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
     localStorage.setItem(this.freeTrialStorageKey, 'true');
   }
 
-  private savePendingDebate(question: string, settings: DebateSettings): void {
+  private savePendingDebate(
+    question: string,
+    settings: DebateSettings
+  ): void {
     const pendingDebate: PendingDebate = {
       question,
       settings
@@ -313,7 +459,9 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
   }
 
   private runPendingDebateIfAvailable(): void {
-    const rawPendingDebate = localStorage.getItem(this.pendingDebateStorageKey);
+    const rawPendingDebate = localStorage.getItem(
+      this.pendingDebateStorageKey
+    );
 
     if (!rawPendingDebate) {
       return;
@@ -324,7 +472,11 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
     const pendingDebate = JSON.parse(rawPendingDebate) as PendingDebate;
 
     this.patchFormFromSettings(pendingDebate.settings);
-    this.startDebate(pendingDebate.question, pendingDebate.settings);
-  }
 
+    this.startDebate(
+      pendingDebate.question,
+      pendingDebate.settings,
+      true
+    );
+  }
 }
