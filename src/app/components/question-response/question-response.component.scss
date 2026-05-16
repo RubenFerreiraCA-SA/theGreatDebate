@@ -387,3 +387,23 @@ label {
   border: none;
   padding: 0;
 }
+
+.support-ai-container {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #b0b0b0;
+}
+
+.support-ai-link {
+  margin-left: 0.35rem;
+  color: #00b9fe;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+
+  &:hover {
+    opacity: 0.8;
+    text-decoration: underline;
+  }
+}
