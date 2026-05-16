@@ -6,15 +6,12 @@
 
   <form [formGroup]="form" (ngSubmit)="submitQuestion()" class="panel">
     <div class="question-row">
-      <input
-        class="question-input"
-        type="text"
-        formControlName="question"
+      <input class="question-input" type="text" formControlName="question"
         placeholder="Ask something worth arguing about..."
-        [disabled]="isLoading"
-      />
+        [disabled]="isLoading" />
 
-      <button class="primary-btn" type="submit" [disabled]="form.invalid || isLoading">
+      <button class="primary-btn" type="submit"
+        [disabled]="form.invalid || isLoading">
         {{ isLoading ? 'Debating...' : 'Start debate' }}
       </button>
 
@@ -27,17 +24,28 @@
       </button>
     </div>
 
-    <div class="error-message" *ngIf="questionControl?.touched && questionControl?.invalid">
+    <div class="error-message"
+      *ngIf="questionControl?.touched && questionControl?.invalid">
       Ask the panel something first.
     </div>
 
     <section class="settings-panel" *ngIf="showSettings">
       <div class="settings-header">
         <h2>Debate settings</h2>
-        <p>Control the number of debaters, tone, humour, banter, narrator and personalities.</p>
+        <p>Control the number of debaters, tone, humour, banter, narrator and
+          personalities.</p>
       </div>
 
       <div class="setting-grid">
+        <label>
+          Debate type
+          <select formControlName="debateMode">
+            <option value="standard-debate">🎙️ Standard debate</option>
+            <option value="direct-argument">⚔️ Direct argument</option>
+            <option value="royal-rumble">👑 Royal Rumble</option>
+          </select>
+        </label>
+
         <label>
           Debaters
           <select formControlName="debaterCount">
@@ -61,7 +69,8 @@
         <label>
           Debate vibe
           <select formControlName="debateStyle">
-            <option *ngFor="let option of debateStyles" [ngValue]="option.value">
+            <option *ngFor="let option of debateStyles"
+              [ngValue]="option.value">
               {{ option.label }}
             </option>
           </select>
@@ -70,7 +79,8 @@
         <label>
           Narrator style
           <select formControlName="narratorStyle">
-            <option *ngFor="let option of narratorStyles" [ngValue]="option.value">
+            <option *ngFor="let option of narratorStyles"
+              [ngValue]="option.value">
               {{ option.label }}
             </option>
           </select>
@@ -79,7 +89,8 @@
         <label>
           Banter level
           <select formControlName="banterLevel">
-            <option *ngFor="let option of banterLevels" [ngValue]="option.value">
+            <option *ngFor="let option of banterLevels"
+              [ngValue]="option.value">
               {{ option.label }}
             </option>
           </select>
@@ -88,7 +99,8 @@
         <label>
           Humour
           <select formControlName="humourLevel">
-            <option *ngFor="let option of humourLevels" [ngValue]="option.value">
+            <option *ngFor="let option of humourLevels"
+              [ngValue]="option.value">
               {{ option.label }}
             </option>
           </select>
@@ -118,7 +130,8 @@
           <label *ngFor="let index of getVisiblePersonalityIndexes()">
             Debater {{ index }}
             <select [formControlName]="'personality' + index">
-              <option *ngFor="let option of personalityOptions" [ngValue]="option.value">
+              <option *ngFor="let option of personalityOptions"
+                [ngValue]="option.value">
                 {{ option.label }}
               </option>
             </select>
@@ -133,17 +146,16 @@
     <p>{{ activeQuestion }}</p>
   </section>
 
-  <section class="conversation-section" *ngIf="messages.length > 0 || isLoading">
+  <section class="conversation-section"
+    *ngIf="messages.length > 0 || isLoading">
     <div class="conversation-list">
-      <article
-        class="message"
-        *ngFor="let message of messages"
+      <article class="message" *ngFor="let message of messages"
         [ngClass]="'message-' + message.role"
-        [attr.data-party]="message.partyId"
-      >
+        [attr.data-party]="message.partyId">
         <div class="speaker-label">
           <div class="speaker-name">{{ message.displayName }}</div>
-          <div class="speaker-model" *ngIf="message.modelInfo">{{ message.modelInfo }}</div>
+          <div class="speaker-model" *ngIf="message.modelInfo">{{
+            message.modelInfo }}</div>
         </div>
 
         <div class="bubble">
@@ -174,20 +186,21 @@
   </section>
 
   <div class="auth-wall-backdrop" *ngIf="showAuthWall">
-  <div class="auth-wall">
-    <button type="button" class="auth-wall-close" (click)="closeAuthWall()">
-      ×
-    </button>
+    <div class="auth-wall">
+      <button type="button" class="auth-wall-close" (click)="closeAuthWall()">
+        ×
+      </button>
 
-    <div class="auth-wall-copy">
-      <h2>That first debate was on the house 🍿</h2>
-      <p>
-        Sign in to keep the chaos going. Your question and debate settings are saved —
-        once you log in, the debate will start automatically.
-      </p>
+      <div class="auth-wall-copy">
+        <h2>That first debate was on the house 🍿</h2>
+        <p>
+          Sign in to keep the chaos going. Your question and debate settings are
+          saved —
+          once you log in, the debate will start automatically.
+        </p>
+      </div>
+
+      <app-auth-panel></app-auth-panel>
     </div>
-
-    <app-auth-panel></app-auth-panel>
   </div>
-</div>
 </div>

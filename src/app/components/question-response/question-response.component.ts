@@ -133,6 +133,7 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
     this.form = this.formBuilder.group({
       question: ['', [Validators.required]],
 
+      debateMode: ['standard-debate'],
       debaterCount: [3, [Validators.required, Validators.min(1), Validators.max(5)]],
       maxRounds: [3, [Validators.required, Validators.min(1), Validators.max(3)]],
       endOnConsensus: [true],
@@ -150,6 +151,25 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
       personality5: ['wild-card']
     });
   }
+
+  private patchFormFromSettings(settings: DebateSettings): void {
+  this.form.patchValue({
+    debateMode: settings.debateMode ?? 'standard-debate',
+    debaterCount: settings.debaterCount,
+    maxRounds: settings.maxRounds,
+    endOnConsensus: settings.endOnConsensus,
+    debateStyle: settings.debateStyle,
+    narratorStyle: settings.narratorStyle,
+    banterLevel: settings.banterLevel,
+    humourLevel: settings.humourLevel,
+    responseParagraphs: settings.responseParagraphs,
+    personality1: settings.expertPersonalities[0] ?? 'systems-thinker',
+    personality2: settings.expertPersonalities[1] ?? 'contrarian',
+    personality3: settings.expertPersonalities[2] ?? 'operator',
+    personality4: settings.expertPersonalities[3] ?? 'optimist',
+    personality5: settings.expertPersonalities[4] ?? 'wild-card'
+  });
+}
 
   async submitQuestion(): Promise<void> {
     if (this.form.invalid) {
@@ -251,6 +271,7 @@ export class QuestionResponseComponent implements OnInit, OnDestroy {
     const raw = this.form.getRawValue();
 
     return {
+      debateMode: raw.debateMode,
       debaterCount: Number(raw.debaterCount),
       maxRounds: Number(raw.maxRounds),
       endOnConsensus: Boolean(raw.endOnConsensus),

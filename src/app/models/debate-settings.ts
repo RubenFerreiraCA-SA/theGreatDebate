@@ -1,3 +1,5 @@
+import { DebateMode } from "./debate-mode";
+
 export type DebateStyle =
   | 'couch'
   | 'pub'
@@ -34,6 +36,7 @@ export type ExpertPersonality =
   | 'wild-card';
 
 export interface DebateSettings {
+  debateMode: DebateMode;
   debaterCount: number;
   maxRounds: number;
   endOnConsensus: boolean;

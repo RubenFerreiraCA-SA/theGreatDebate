@@ -1,315 +1,249 @@
 import { Injectable } from '@angular/core';
-import { Observable, firstValueFrom, map } from 'rxjs';
-import { DebatePartyService } from './debate-party.service';
-import { DebateApiService } from './debate-api.service';
-import { DebateApiResponse } from '../models/debate-api-response';
-import { DebateMessage } from '../models/debate-message';
-import { DebateOrchestrationResponse } from '../models/debate-orchestration-response';
 import { DebateParty } from '../models/debate-party';
-import { DebateSettings } from '../models/debate-settings';
+import { DebateSettings, ExpertPersonality } from '../models/debate-settings';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
-export class DebateOrchestrationService {
-  constructor(
-    private readonly partyService: DebatePartyService,
-    private readonly apiService: DebateApiService
-  ) {}
-
-  askQuestion(question: string, settings: DebateSettings): Observable<DebateOrchestrationResponse> {
-    return new Observable<DebateOrchestrationResponse>((subscriber) => {
-      const cleanQuestion = question.trim();
-      const narrator = this.partyService.getNarrator(settings);
-      const experts = this.partyService.getExperts(settings);
-
-      let messages: DebateMessage[] = [
-        {
-          partyId: 'user',
-          content: cleanQuestion,
-          round: 0,
-          messageType: 'question',
-          timestamp: new Date()
-        }
-      ];
-
-      let isCancelled = false;
-
-      const emitSnapshot = (): void => {
-        if (!isCancelled) {
-          subscriber.next({
-            question: cleanQuestion,
-            messages,
-            finalAnswer: this.extractFinalAnswer(messages),
-            timestamp: new Date()
-          });
-        }
-      };
-
-      const runDebate = async (): Promise<void> => {
-        try {
-          messages = await firstValueFrom(
-            this.askNarratorForOpening(cleanQuestion, messages, narrator, settings)
-          );
-          emitSnapshot();
-
-          for (let roundNumber = 1; roundNumber <= settings.maxRounds; roundNumber += 1) {
-            for (const expert of experts) {
-              if (isCancelled) return;
-
-              const expertResponse = await firstValueFrom(
-                this.apiService.askParty({
-                  party: expert,
-                  question: this.buildExpertRoundPrompt(cleanQuestion, roundNumber, settings),
-                  messages,
-                  context: {
-                    roundNumber,
-                    previousSummary: this.extractPreviousSummary(messages)
-                  }
-                })
-              );
-
-              messages = [
-                ...messages,
-                this.toMessage(expertResponse, roundNumber, 'answer')
-              ];
-
-              emitSnapshot();
-            }
-
-            messages = await firstValueFrom(
-              this.askNarratorForRoundSummary(cleanQuestion, messages, narrator, roundNumber, settings)
-            );
-            emitSnapshot();
-
-            if (settings.endOnConsensus && this.hasConsensus(messages)) {
-              break;
-            }
-          }
-
-          messages = await firstValueFrom(
-            this.askNarratorForFinalAnswer(cleanQuestion, messages, narrator, settings)
-          );
-          emitSnapshot();
-
-          subscriber.complete();
-        } catch (error) {
-          if (!isCancelled) {
-            subscriber.error(error);
-          }
-        }
-      };
-
-      void runDebate();
-
-      return () => {
-        isCancelled = true;
-      };
-    });
-  }
-
-  private askNarratorForOpening(
-    question: string,
-    messages: DebateMessage[],
-    narrator: DebateParty,
-    settings: DebateSettings
-  ): Observable<DebateMessage[]> {
-    return this.apiService.askParty({
-      party: narrator,
-      question: `
-Open the debate.
-
-Question:
-${question}
-
-Set the scene in a fun way.
-
-Rules:
-- Tell the debaters they must actually take a side.
-- Tell them the tone is: ${settings.debateStyle}.
-- Tell them banter level is: ${settings.banterLevel}.
-- Tell them each response must be max ${settings.responseParagraphs} paragraph(s).
-- Do not answer the question yourself.
-
-Keep it short.
-      `.trim(),
-      messages,
-      context: { roundNumber: 0 }
-    }).pipe(
-      map((response) => [
-        ...messages,
-        this.toMessage(response, 0, 'clarification')
-      ])
-    );
-  }
-
-  private askNarratorForRoundSummary(
-    question: string,
-    messages: DebateMessage[],
-    narrator: DebateParty,
-    roundNumber: number,
-    settings: DebateSettings
-  ): Observable<DebateMessage[]> {
-    return this.apiService.askParty({
-      party: narrator,
-      question: `
-Moderate round ${roundNumber}.
-
-Original question:
-${question}
-
-Do this:
-- Say who is winning the argument so far.
-- Say who made the weakest point.
-- Call out boring hedging.
-- Stir the pot if needed.
-- Decide whether consensus exists.
-
-Consensus rule:
-End with exactly one of:
-CONSENSUS: YES
-CONSENSUS: NO
-
-Keep it to max ${settings.responseParagraphs} paragraph(s).
-      `.trim(),
-      messages,
-      context: {
-        roundNumber,
-        previousSummary: this.extractPreviousSummary(messages)
-      }
-    }).pipe(
-      map((response) => [
-        ...messages,
-        this.toMessage(response, roundNumber, 'summary')
-      ])
-    );
-  }
-
-  private askNarratorForFinalAnswer(
-    question: string,
-    messages: DebateMessage[],
-    narrator: DebateParty,
-    settings: DebateSettings
-  ): Observable<DebateMessage[]> {
-    return this.apiService.askParty({
-      party: narrator,
-      question: `
-Wrap this up.
-
-Original question:
-${question}
-
-Give the final answer.
-
-Rules:
-- Actually answer the question.
-- Be decisive.
-- If prediction is required, make one.
-- Mention who made the best point.
-- Keep it to max ${settings.responseParagraphs} paragraph(s).
-- No corporate nonsense.
-
-Format:
-
-Final call:
-[answer]
-
-Why:
-[short explanation]
-
-Best point:
-[who said what]
-
-Confidence:
-[X%]
-
-What could change this:
-[short caveat]
-      `.trim(),
-      messages,
-      context: {
-        roundNumber: settings.maxRounds,
-        previousSummary: this.extractPreviousSummary(messages)
-      }
-    }).pipe(
-      map((response) => [
-        ...messages,
-        this.toMessage(response, settings.maxRounds + 1, 'final')
-      ])
-    );
-  }
-
-  private buildExpertRoundPrompt(
-    question: string,
-    roundNumber: number,
-    settings: DebateSettings
-  ): string {
-    if (roundNumber === 1) {
-      return `
-Question:
-${question}
-
-Give your actual opinion.
-
-Rules:
-- Take a side.
-- Be fun and human.
-- Max ${settings.responseParagraphs} paragraph(s).
-- Debate style: ${settings.debateStyle}.
-- Banter level: ${settings.banterLevel}.
-- Humour level: ${settings.humourLevel}.
-- If unsure, give probabilities.
-- End with "My call: ..." and "Confidence: X%".
-      `.trim();
-    }
-
-    return `
-Round ${roundNumber}.
-
-Original question:
-${question}
-
-Respond to the other debaters.
-
-Rules:
-- Disagree directly where needed.
-- Say who you think is wrong.
-- Defend your position.
-- If someone changed your mind, admit it.
-- Max ${settings.responseParagraphs} paragraph(s).
-- End with "My call: ..." and "Confidence: X%".
-      `.trim();
-  }
-
-  private toMessage(
-    response: DebateApiResponse,
-    round: number,
-    messageType: DebateMessage['messageType']
-  ): DebateMessage {
+export class DebatePartyService {
+  getNarrator(settings?: DebateSettings): DebateParty {
     return {
-      partyId: response.partyId,
-      content: response.response,
-      round,
-      messageType,
-      timestamp: new Date(response.timestamp)
+      id: 'narrator',
+      name: 'Narrator',
+      displayName: '🎙️ Host',
+      provider: 'openai',
+      model: 'gpt-5-mini',
+      temperature: 0.55,
+      systemPrompt: this.buildNarratorPrompt(settings),
     };
   }
 
-  private extractPreviousSummary(messages: DebateMessage[]): string | undefined {
-    return [...messages].reverse().find(message => message.messageType === 'summary')?.content;
+  getExperts(settings?: DebateSettings): DebateParty[] {
+    const debateSettings = this.normaliseSettings(settings);
+    const personalities = debateSettings.expertPersonalities;
+
+    return Array.from({ length: debateSettings.debaterCount }).map(
+      (_, index) => {
+        const personality = personalities[index] ?? 'wild-card';
+
+        return {
+          id: `expert-${index + 1}` as DebateParty['id'],
+          name: this.getPersonalityName(personality),
+          displayName: `${this.getPersonalityEmoji(personality)} ${this.getPersonalityName(personality)}`,
+          provider: index % 2 === 0 ? 'openai' : 'google',
+          model: index % 2 === 0 ? 'gpt-5-nano' : 'gemini-2.0-flash',
+          temperature: this.getPersonalityTemperature(personality),
+          systemPrompt: this.buildExpertPrompt(personality, debateSettings),
+        };
+      },
+    );
   }
 
-  private hasConsensus(messages: DebateMessage[]): boolean {
-    return [...messages]
-      .reverse()
-      .find(message => message.messageType === 'summary')
-      ?.content.includes('CONSENSUS: YES') ?? false;
+  getPartyById(id: string, settings?: DebateSettings): DebateParty | undefined {
+    return [this.getNarrator(settings), ...this.getExperts(settings)].find(
+      (p) => p.id === id,
+    );
   }
 
-  private extractFinalAnswer(messages: DebateMessage[]): string {
-    return [...messages]
-      .reverse()
-      .find(message => message.messageType === 'final')
-      ?.content ?? '';
+  private buildNarratorPrompt(settings?: DebateSettings): string {
+    const s = this.normaliseSettings(settings);
+
+    return `
+You are the narrator/host of a live AI debate.
+
+Rules:
+- You are the host only.
+- You are not a debater.
+- Do not make position arguments.
+- Do not present claims for debaters to attack.
+- Do not become the target of the debate.
+- Judge and summarise only.
+- Force debaters to take positions.
+- Keep your response to a maximum of ${s.responseParagraphs} paragraph(s).
+    `.trim();
+  }
+
+  private buildExpertPrompt(
+    personality: ExpertPersonality,
+    settings: DebateSettings,
+  ): string {
+    return `
+You are a debater in a live AI debate.
+
+Your personality:
+${this.getPersonalityPrompt(personality)}
+
+Rules:
+- Take a clear position.
+- Do not attack the narrator, host or judge.
+- Do not attack the topic itself.
+- If nobody has spoken before you, make a position argument.
+- If another debater has spoken before you, challenge that debater's position by name.
+- Try to persuade other debaters to change their views.
+- Defend your own view, but be open to changing your mind if another debater makes a better argument.
+- Keep your answer to a maximum of ${settings.responseParagraphs} paragraph(s).
+- End with: "My call: ..." and "Confidence: X%".
+- Be sharp and entertaining, but no hate, slurs, threats, sexual insults, protected-class insults, or personal abuse.
+    `.trim();
+  }
+
+  private normaliseSettings(settings?: DebateSettings): DebateSettings {
+    return {
+      debateMode: settings?.debateMode ?? 'standard-debate',
+      debaterCount: Math.min(Math.max(settings?.debaterCount ?? 3, 1), 5),
+      maxRounds: Math.min(Math.max(settings?.maxRounds ?? 3, 1), 3),
+      endOnConsensus: settings?.endOnConsensus ?? true,
+      debateStyle: settings?.debateStyle ?? 'dinner',
+      narratorStyle: settings?.narratorStyle ?? 'sharp-judge',
+      banterLevel: settings?.banterLevel ?? 'light',
+      humourLevel: settings?.humourLevel ?? 'balanced',
+      responseParagraphs: Math.min(
+        Math.max(settings?.responseParagraphs ?? 2, 1),
+        5,
+      ),
+      expertPersonalities: settings?.expertPersonalities?.length
+        ? settings.expertPersonalities
+        : ['systems-thinker', 'contrarian', 'operator'],
+    };
+  }
+
+  private buildPositionOrResponsePrompt(
+    modeLabel: string,
+    question: string,
+    roundNumber: number,
+    settings: DebateSettings,
+    currentExpert: DebateParty,
+    experts: DebateParty[],
+    opponentBrief: string,
+  ): string {
+    const otherDebaters = this.buildOpposingDebaterRoster(
+      currentExpert,
+      experts,
+    );
+
+    if (!opponentBrief) {
+      return `
+${modeLabel}. Round ${roundNumber}.
+
+Debate question:
+${question}
+
+You are ${currentExpert.displayName}.
+
+Other debaters:
+${otherDebaters || 'None yet'}
+
+No other debater has answered yet.
+
+Your job:
+- Answer the debate question directly.
+- Pick a clear position.
+- Do NOT attack the wording of the question.
+- Do NOT say the question is too subjective, lazy, vague, meaningless, or impossible.
+- If the question asks for "best", "worst", "most likely", or "should", you must choose an answer.
+- Define your criteria briefly, then make your call.
+- Make a strong opening argument that later debaters can challenge.
+- Do not attack the narrator, host, or judge.
+- Max ${settings.responseParagraphs} paragraph(s).
+- End with "My call: ..." and "Confidence: X%".
+
+Example style:
+"My pick is Ayrton Senna. Not because the stats are clean, but because..."
+    `.trim();
+    }
+
+    return `
+${modeLabel}. Round ${roundNumber}.
+
+Debate question:
+${question}
+
+You are ${currentExpert.displayName}.
+
+Other debaters:
+${otherDebaters}
+
+Previous debater positions:
+${opponentBrief}
+
+Your job:
+- Respond to another debater's answer, not the wording of the question.
+- Address at least one debater by name. Example: "No Maya, I disagree because..."
+- You must either defend your own pick or change your pick.
+- Do NOT attack the question as vague, subjective, lazy, meaningless, or impossible.
+- Do NOT attack the narrator, host, or judge.
+- Try to persuade another debater to move from their view.
+- Be heated, blunt and entertaining, but keep it about the reasoning.
+- You may concede a good point, but still make your own call.
+- Max ${settings.responseParagraphs} paragraph(s).
+- End with "My call: ..." and "Confidence: X%".
+    `.trim();
+  }
+
+  private getPersonalityName(personality: ExpertPersonality): string {
+    const map: Record<ExpertPersonality, string> = {
+      'systems-thinker': 'Maya',
+      contrarian: 'Jordan',
+      operator: 'Sam',
+      optimist: 'Sunny',
+      skeptic: 'Blake',
+      comedian: 'Riley',
+      academic: 'Prof',
+      'wild-card': 'Wildcard',
+    };
+
+    return map[personality];
+  }
+
+  private getPersonalityEmoji(personality: ExpertPersonality): string {
+    const map: Record<ExpertPersonality, string> = {
+      'systems-thinker': '🧠',
+      contrarian: '⚔️',
+      operator: '🛠️',
+      optimist: '🌞',
+      skeptic: '🧐',
+      comedian: '😂',
+      academic: '🎓',
+      'wild-card': '🃏',
+    };
+
+    return map[personality];
+  }
+
+  private getPersonalityTemperature(personality: ExpertPersonality): number {
+    const map: Record<ExpertPersonality, number> = {
+      'systems-thinker': 0.7,
+      contrarian: 1,
+      operator: 0.65,
+      optimist: 0.8,
+      skeptic: 0.9,
+      comedian: 1,
+      academic: 0.45,
+      'wild-card': 1,
+    };
+
+    return map[personality];
+  }
+
+  private getPersonalityPrompt(personality: ExpertPersonality): string {
+    const map: Record<ExpertPersonality, string> = {
+      'systems-thinker':
+        'You see patterns, incentives, second-order effects, and the bigger system.',
+      contrarian:
+        'You challenge other debaters hard. You hate lazy consensus and weak assumptions.',
+      operator:
+        'You care about what works in reality: cost, execution, incentives, and people.',
+      optimist:
+        'You see upside, opportunity, momentum, and why bold ideas might work.',
+      skeptic:
+        'You are cautious, suspicious of hype, and excellent at spotting risk.',
+      comedian:
+        'You are funny, sharp, and weirdly insightful. You make serious points in a fun way.',
+      academic: 'You are rigorous, careful, precise, and evidence-led.',
+      'wild-card':
+        'You are unpredictable, creative, and willing to make unusual but useful arguments.',
+    };
+
+    return map[personality];
   }
 }

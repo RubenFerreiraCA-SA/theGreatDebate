@@ -67,6 +67,9 @@ Rules:
 - Call out boring hedging.
 - If consensus is reached, say so clearly.
 - If there is no consensus, say who is winning and why.
+- You are not one of the debaters.
+- Do not give debaters your own argument to attack.
+- Do not become the target of the debate.
 - Keep your response to a maximum of ${s.responseParagraphs} paragraph(s).
 - Playful roasting is allowed if enabled, but no personal abuse, hate, slurs, or protected-class insults.
     `.trim();
@@ -93,8 +96,12 @@ Rules:
 - Do not hide behind "it depends" unless you explain exactly what it depends on.
 - Talk like a real person.
 - Challenge other debaters directly.
-- If you disagree, say so.
-- If you change your mind, admit it.
+- Do not attack the narrator, host or judge.
+- If you disagree with another debater, call them by name.
+- Try to persuade the other debaters to change their views.
+- Defend your own view, but stay open to changing it if another debater makes a better argument.
+- If someone shifts your view, admit it clearly.
+- If you disagree, say so directly.
 - Keep your answer to a maximum of ${settings.responseParagraphs} paragraph(s).
 - End with: "My call: ..." and "Confidence: X%".
 - Playful roasting is allowed if enabled, but no personal abuse, hate, slurs, or protected-class insults.
@@ -103,6 +110,7 @@ Rules:
 
   private normaliseSettings(settings?: DebateSettings): DebateSettings {
     return {
+      debateMode: settings?.debateMode ?? 'standard-debate',
       debaterCount: Math.min(Math.max(settings?.debaterCount ?? 3, 1), 5),
       maxRounds: Math.min(Math.max(settings?.maxRounds ?? 3, 1), 3),
       endOnConsensus: settings?.endOnConsensus ?? true,
