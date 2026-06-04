@@ -1,0 +1,91 @@
+[debug] [2026-06-04T18:49:24.965Z] ----------------------------------------------------------------------
+[debug] [2026-06-04T18:49:24.969Z] Command:       /home/ruben/.nvm/versions/node/v22.22.3/bin/node /home/ruben/.nvm/versions/node/v22.22.3/bin/firebase functions:shell
+[debug] [2026-06-04T18:49:24.970Z] CLI Version:   15.18.0
+[debug] [2026-06-04T18:49:24.970Z] Platform:      linux
+[debug] [2026-06-04T18:49:24.970Z] Node Version:  v22.22.3
+[debug] [2026-06-04T18:49:24.971Z] Time:          Thu Jun 04 2026 20:49:24 GMT+0200 (South Africa Standard Time)
+[debug] [2026-06-04T18:49:24.971Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-06-04T18:49:24.976Z] >>> [apiv2][query] GET https://firebase-public.firebaseio.com/cli.json [none]
+[debug] [2026-06-04T18:49:27.489Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-06-04T18:49:27.490Z] > authorizing via signed-in user (rubenf85@gmail.com)
+[debug] [2026-06-04T18:49:27.490Z] [iam] checking project thegreatdebate-a5c3d for permissions ["firebase.projects.get"]
+[debug] [2026-06-04T18:49:27.491Z] Checked if tokens are valid: false, expires at: 1780024255430
+[debug] [2026-06-04T18:49:27.491Z] Checked if tokens are valid: false, expires at: 1780024255430
+[debug] [2026-06-04T18:49:27.491Z] > refreshing access token with scopes: []
+[debug] [2026-06-04T18:49:27.493Z] >>> [apiv2][query] POST https://www.googleapis.com/oauth2/v3/token [none]
+[debug] [2026-06-04T18:49:27.493Z] >>> [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-06-04T18:49:28.001Z] <<< [apiv2][status] POST https://www.googleapis.com/oauth2/v3/token 200
+[debug] [2026-06-04T18:49:28.002Z] <<< [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-06-04T18:49:28.019Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/thegreatdebate-a5c3d:testIamPermissions [none]
+[debug] [2026-06-04T18:49:28.019Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/thegreatdebate-a5c3d:testIamPermissions  x-goog-user-project=thegreatdebate-a5c3d
+[debug] [2026-06-04T18:49:28.020Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/thegreatdebate-a5c3d:testIamPermissions {"permissions":["firebase.projects.get"]}
+[debug] [2026-06-04T18:49:28.024Z] <<< [apiv2][status] GET https://firebase-public.firebaseio.com/cli.json 200
+[debug] [2026-06-04T18:49:28.024Z] <<< [apiv2][body] GET https://firebase-public.firebaseio.com/cli.json {"cloudBuildErrorAfter":1594252800000,"cloudBuildWarnAfter":1590019200000,"defaultNode10After":1594252800000,"minVersion":"3.0.5","node8DeploysDisabledAfter":1613390400000,"node8RuntimeDisabledAfter":1615809600000,"node8WarnAfter":1600128000000}
+[debug] [2026-06-04T18:49:28.985Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/thegreatdebate-a5c3d:testIamPermissions 403
+[debug] [2026-06-04T18:49:28.986Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/thegreatdebate-a5c3d:testIamPermissions {"error":{"code":403,"message":"Caller does not have required permission to use project thegreatdebate-a5c3d. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=thegreatdebate-a5c3d and then retry. Propagation of the new permission may take a few minutes.","status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"USER_PROJECT_DENIED","domain":"googleapis.com","metadata":{"service":"cloudresourcemanager.googleapis.com","containerInfo":"thegreatdebate-a5c3d","consoleUrl":"https://console.developers.google.com/iam-admin/iam?project=thegreatdebate-a5c3d","consumer":"projects/thegreatdebate-a5c3d"}},{"@type":"type.googleapis.com/google.rpc.LocalizedMessage","locale":"en-US","message":"Caller does not have required permission to use project thegreatdebate-a5c3d. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=thegreatdebate-a5c3d and then retry. Propagation of the new permission may take a few minutes."},{"@type":"type.googleapis.com/google.rpc.Help","links":[{"description":"Google developer console IAM admin","url":"https://console.developers.google.com/iam-admin/iam?project=thegreatdebate-a5c3d"}]}]}}
+[debug] [2026-06-04T18:49:28.989Z] [iam] error while checking permissions, command may fail: Request to https://cloudresourcemanager.googleapis.com/v1/projects/thegreatdebate-a5c3d:testIamPermissions had HTTP Error: 403, Caller does not have required permission to use project thegreatdebate-a5c3d. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=thegreatdebate-a5c3d and then retry. Propagation of the new permission may take a few minutes.
+[debug] [2026-06-04T18:49:29.011Z] [functions] Functions Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-06-04T18:49:29.078Z] defaultcredentials: writing to file /home/ruben/.config/firebase/rubenf85_gmail_com_application_default_credentials.json
+[debug] [2026-06-04T18:49:29.092Z] DEBUG: Setting GAC to /home/ruben/.config/firebase/rubenf85_gmail_com_application_default_credentials.json
+[debug] [2026-06-04T18:49:29.096Z] Checked if tokens are valid: true, expires at: 1780602567002
+[debug] [2026-06-04T18:49:29.096Z] Checked if tokens are valid: true, expires at: 1780602567002
+[debug] [2026-06-04T18:49:29.097Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/thegreatdebate-a5c3d/adminSdkConfig [none]
+[debug] [2026-06-04T18:49:29.790Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/thegreatdebate-a5c3d/adminSdkConfig 403
+[debug] [2026-06-04T18:49:29.790Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/thegreatdebate-a5c3d/adminSdkConfig {"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}
+[debug] [2026-06-04T18:49:29.791Z] Failed to get Admin SDK config for thegreatdebate-a5c3d, falling back to cache Failed to get Admin SDK for Firebase project thegreatdebate-a5c3d. Please make sure the project exists and your account has permission to access it. {"name":"FirebaseError","children":[],"exit":2,"message":"Failed to get Admin SDK for Firebase project thegreatdebate-a5c3d. Please make sure the project exists and your account has permission to access it.","original":{"name":"FirebaseError","children":[],"context":{"body":{"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}},"response":{"statusCode":403}},"exit":1,"message":"Request to https://firebase.googleapis.com/v1beta1/projects/thegreatdebate-a5c3d/adminSdkConfig had HTTP Error: 403, The caller does not have permission","status":403},"status":500}
+[warn] ⚠  functions: Unable to fetch project Admin SDK configuration, Admin SDK behavior in Cloud Functions emulator may be incorrect. {"metadata":{"emulator":{"name":"functions"},"message":"Unable to fetch project Admin SDK configuration, Admin SDK behavior in Cloud Functions emulator may be incorrect."}}
+[debug] [2026-06-04T18:49:29.823Z] [functions] Watching "/home/ruben/Software/ai-debate/functions" for Cloud Functions...
+[debug] [2026-06-04T18:49:29.829Z] Validating nodejs source
+[warn] ⚠  functions: package.json indicates an outdated version of firebase-functions. Please upgrade using npm install --save firebase-functions@latest in your functions directory. 
+[warn] ⚠  functions: Please note that there will be breaking changes when you upgrade. 
+[debug] [2026-06-04T18:49:30.883Z] > [functions] package.json contents: {
+  "name": "functions",
+  "scripts": {
+    "lint": "eslint --ext .js,.ts .",
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "shell": "npm run build && firebase functions:shell",
+    "start": "npm run shell",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "engines": {
+    "node": "22"
+  },
+  "main": "lib/index.js",
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^6.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "@typescript-eslint/eslint-plugin": "^5.12.0",
+    "@typescript-eslint/parser": "^5.12.0",
+    "eslint": "^8.9.0",
+    "eslint-config-google": "^0.14.0",
+    "eslint-plugin-import": "^2.25.4",
+    "firebase-functions-test": "^3.1.0",
+    "typescript": "^5.7.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "@types/node": "22.19.19"
+    }
+  },
+  "private": true
+}
+[debug] [2026-06-04T18:49:30.884Z] Building nodejs source
+[debug] [2026-06-04T18:49:30.884Z] Failed to find version of module node: reached end of search path /home/ruben/Software/ai-debate/functions/node_modules
+[info] ✔  functions: Using node@22 from host. 
+[info] i  functions: Loaded environment variables from .env. 
+[debug] [2026-06-04T18:49:30.890Z] Could not find functions.yaml. Must use http discovery
+[debug] [2026-06-04T18:49:30.895Z] Found firebase-functions binary at '/home/ruben/Software/ai-debate/functions/node_modules/.bin/firebase-functions'
+[info] Serving at port 8202
+
+[debug] [2026-06-04T18:49:31.789Z] Got response from /__/functions.yaml {"endpoints":{"api":{"availableMemoryMb":null,"timeoutSeconds":null,"minInstances":null,"maxInstances":10,"ingressSettings":null,"concurrency":null,"serviceAccountEmail":null,"vpc":null,"platform":"gcfv2","labels":{},"httpsTrigger":{},"entryPoint":"api"}},"specVersion":"v1alpha1","requiredAPIs":[],"extensions":{}}
+[debug] [2026-06-04T18:49:35.824Z] [functions] Loaded functions definitions from source: api.
+[debug] [2026-06-04T18:49:35.825Z] [functions[us-central1-api]] http function initialized (http://127.0.0.1:5000/thegreatdebate-a5c3d/us-central1/api).
+[info] i  functions: Loaded functions: api 
+[warn] ⚠  functions: The following emulators are not running, calls to these services will affect production: firestore, database, pubsub, storage, eventarc, tasks 
